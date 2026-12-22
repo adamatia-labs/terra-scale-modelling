@@ -1,0 +1,8 @@
+.git
+.venv
+node_modules
+dist
+raw_assets
+docs
+firebase-debug.log*
+.DS_Store

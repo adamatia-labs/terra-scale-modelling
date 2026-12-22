@@ -1,0 +1,80 @@
+{
+  "schemaVersion": "1.1.0-real-data",
+  "specReference": "docs/08_asset_data_pipeline_spec.md",
+  "dataOrigin": "REAL_SMITHSONIAN_NMNH_CC0_PHOTOGRAMMETRY_SCANS",
+  "creatures": [
+    {
+      "id": "macro_butterfly_or_fox",
+      "creatureID": "CR_08",
+      "commonNameKR": "왕게과 거대 갑각류 실스캔 (Lithodidae)",
+      "scientificName": "Lithodidae sp.",
+      "archetype": "ARCH_04_HERO_SCAN",
+      "realLengthMeters": 0.60,
+      "maxTrianglesBudget": 15000,
+      "optimalScaleNotch": 1,
+      "rawFile": "raw_assets/creatures/macro_butterfly_or_fox.glb",
+      "outputFile": "public/processed/creatures/macro_butterfly_or_fox.glb",
+      "sourceScan": {
+        "repository": "Smithsonian Open Access 3D (NMNH Invertebrate Zoology)",
+        "specimenId": "3d_package:451bcb49-01f9-4030-9d89-6f976b64572b",
+        "sourceUrl": "https://3d-api.si.edu/content/document/3d_package:451bcb49-01f9-4030-9d89-6f976b64572b/Lithodidae-150k-2048-medium.glb",
+        "license": "CC0-1.0",
+        "attribution": "Smithsonian Institution Digitization Program Office / NMNH"
+      },
+      "modularRigConfig": {
+        "legPairs": 5,
+        "requiresArthropodSockets": false
+      }
+    },
+    {
+      "id": "meso_ladybug",
+      "creatureID": "CR_14",
+      "commonNameKR": "금속 딱정벌레 실스캔 (Psalidognathus)",
+      "scientificName": "Psalidognathus superbus",
+      "archetype": "ARCH_02_EXOSKELETON",
+      "realLengthMeters": 0.007,
+      "maxTrianglesBudget": 6000,
+      "optimalScaleNotch": 4,
+      "rawFile": "raw_assets/creatures/meso_ladybug.glb",
+      "outputFile": "public/processed/creatures/meso_ladybug.glb",
+      "sourceScan": {
+        "repository": "Smithsonian Open Access 3D (NMNH Entomology)",
+        "specimenId": "3d_package:991f0339-b7bd-4fe1-8ab2-85cd5ae038fb",
+        "sourceUrl": "https://3d-api.si.edu/content/document/3d_package:991f0339-b7bd-4fe1-8ab2-85cd5ae038fb/Psalidognathus_superbus-150k-2048-medium.glb",
+        "license": "CC0-1.0",
+        "attribution": "Smithsonian Institution Digitization Program Office / NMNH Entomology"
+      },
+      "modularRigConfig": {
+        "legPairs": 3,
+        "hasWings": true,
+        "gaitPattern": "TRIPOD_STANDARD",
+        "requiresArthropodSockets": true
+      }
+    },
+    {
+      "id": "micro_aphid",
+      "creatureID": "CR_02",
+      "commonNameKR": "비단벌레 미시 표본 실스캔 (Julodis)",
+      "scientificName": "Julodis sp. (Buprestidae)",
+      "archetype": "ARCH_02_EXOSKELETON",
+      "realLengthMeters": 0.0018,
+      "maxTrianglesBudget": 2500,
+      "optimalScaleNotch": 5,
+      "rawFile": "raw_assets/creatures/micro_aphid.glb",
+      "outputFile": "public/processed/creatures/micro_aphid.glb",
+      "sourceScan": {
+        "repository": "Smithsonian Open Access 3D (NMNH Entomology)",
+        "specimenId": "3d_package:4cc2228f-6772-4878-971d-04e4893c94cd",
+        "sourceUrl": "https://3d-api.si.edu/content/document/3d_package:4cc2228f-6772-4878-971d-04e4893c94cd/Julodis_undetermined-150k-2048-medium.glb",
+        "license": "CC0-1.0",
+        "attribution": "Smithsonian Institution Digitization Program Office / NMNH Entomology"
+      },
+      "modularRigConfig": {
+        "legPairs": 3,
+        "hasWings": false,
+        "gaitPattern": "TRIPOD_SLOW",
+        "requiresArthropodSockets": true
+      }
+    }
+  ]
+}

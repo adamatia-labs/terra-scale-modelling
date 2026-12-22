@@ -1,0 +1,22 @@
+# Python & Virtual Environment
+.venv/
+__pycache__/
+*.py[cod]
+
+# Node & Vite Build Output
+node_modules/
+dist/
+*.local
+
+# OS & CLI Logs
+.DS_Store
+firebase-debug.log*
+.firebase/
+
+# Large Raw Download Caches (reproducible via scripts/fetch_real_open_datasets.py)
+raw_assets/_discovery_results.json
+raw_assets/creatures/*.glb
+raw_assets/creatures/*.obj
+raw_assets/creatures/_downloads/
+raw_assets/creatures/_real_downloads/
+raw_assets/terrain/_real_downloads/

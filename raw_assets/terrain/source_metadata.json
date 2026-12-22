@@ -1,0 +1,9 @@
+{
+  "regionId": "mtfuji_surugatrench_z9_453_202",
+  "title": "Mt. Fuji (+3,719m), Fuji Five Lakes & Suruga Bay Trench (-1,642m) 512x512 GeoTIFF",
+  "repository": "AWS Open Data Registry — Terrain Tiles (NASA SRTM + USGS GMTED + NOAA ETOPO1)",
+  "tileId": "geotiff/9/453/202.tif",
+  "sourceUrl": "https://s3.amazonaws.com/elevation-tiles-prod/geotiff/9/453/202.tif",
+  "license": "Public Domain (NASA SRTM / NOAA ETOPO1 / USGS GMTED Open Data)",
+  "attribution": "Mapzen / Tilezen / Linux Foundation AWS Open Data (SRTM, GMTED2010, ETOPO1)"
+}

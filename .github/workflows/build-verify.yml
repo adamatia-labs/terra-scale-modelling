@@ -1,0 +1,28 @@
+name: Build & Verify WebGL Inspector
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: Verify processed pipeline report integrity
+        run: |
+          node -e '
+            const fs = require("fs");
+            const r = JSON.parse(fs.readFileSync("public/processed/pipeline_report.json", "utf8"));
+            if (!r.allPipelinesPassed) throw new Error("Pipeline report did not pass!");
+            if (r.terrainPipeline.weightmapIntegrity.invalidPixels !== 0) throw new Error("Weightmap sum!=255!");
+            console.log("Verified pipeline_report.json: ALL PASS");
+          '

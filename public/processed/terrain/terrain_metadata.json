@@ -1,0 +1,90 @@
+{
+  "inputGeoTIFF": {
+    "inputFile": "raw_assets/terrain/real_srtm_etopo1_mtfuji_suruga_z9_453_202.tif",
+    "reader": "rasterio 1.5.2 (GDAL 3.12.2)",
+    "crs": "EPSG:3857",
+    "width": 512,
+    "height": 512,
+    "dtype": "int16",
+    "bounds": {
+      "lonMin": 138.51562,
+      "latMin": 34.88593,
+      "lonMax": 139.21875,
+      "latMax": 35.46067
+    }
+  },
+  "hydroEnforcement": {
+    "lakePixelsCarved": 421,
+    "lakeMaxDepthCarvedMeters": 20.17,
+    "riverMaxIncisionMeters": 88.93,
+    "riverUphillViolationsBefore": 97,
+    "riverUphillViolationsAfter": 0,
+    "elevationMinBeforeMeters": -1642.0,
+    "elevationMaxBeforeMeters": 3719.0,
+    "elevationMinAfterMeters": -1642.0,
+    "elevationMaxAfterMeters": 3719.0
+  },
+  "climateAndBiomes": {
+    "lapseRateRule": "-0.65°C / 100m",
+    "temperatureRangeCelsius": [
+      -2.94,
+      21.53
+    ],
+    "slopeRangeDegrees": [
+      0.0,
+      85.41
+    ],
+    "moistureRange": [
+      0.0,
+      1.0
+    ],
+    "biomeChannels": {
+      "R_TemperateMeadow": {
+        "meanWeightPct": 39.32,
+        "dominantPixels": 92628,
+        "dominantPct": 35.33
+      },
+      "G_RedDesert": {
+        "meanWeightPct": 33.38,
+        "dominantPixels": 98720,
+        "dominantPct": 37.66
+      },
+      "B_ArcticSnowfield": {
+        "meanWeightPct": 1.02,
+        "dominantPixels": 2077,
+        "dominantPct": 0.79
+      },
+      "A_CoastalDeepOcean": {
+        "meanWeightPct": 26.29,
+        "dominantPixels": 68719,
+        "dominantPct": 26.21
+      }
+    }
+  },
+  "weightmapIntegrity": {
+    "totalPixelsChecked": 262144,
+    "validPixelsSum255": 262144,
+    "invalidPixels": 0,
+    "minPixelSum": 255,
+    "maxPixelSum": 255,
+    "passed": true
+  },
+  "outputs": {
+    "heightmap16BitPng": "public/processed/terrain/heightmap_hydro_16bit.png",
+    "heightmapFloat32GeoTiff": "public/processed/terrain/heightmap_hydro.tif",
+    "heightmapFloat32Bin": "public/processed/terrain/heightmap_hydro_f32.bin",
+    "biomeWeightmapRgbaPng": "public/processed/terrain/biome_weightmap.png",
+    "biomeWeightmapRgbaBin": "public/processed/terrain/biome_weightmap_rgba.bin",
+    "biomePreviewRgbPng": "public/processed/terrain/biome_preview_rgb.png"
+  },
+  "gridShape": [
+    512,
+    512
+  ],
+  "heightEncodingRangeMeters": [
+    -1642.0,
+    3719.0
+  ],
+  "elapsedSeconds": 0.354,
+  "passed": true
+}

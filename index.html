@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>TERRA SCALE — Multi-Scale QuadSphere & Asset Pipeline Inspector</title>
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <div id="canvas-container"></div>
+
+    <!-- Top-Left Pipeline Report & Precision Telemetry HUD (Step 5.3) -->
+    <aside id="hud-report" class="glass-panel">
+      <div class="hud-header">
+        <div>
+          <span class="badge-title">TERRA SCALE · REAL OPEN-DATA INSPECTOR</span>
+          <h1>Smithsonian 3D &amp; SRTM+ETOPO1 Telemetry</h1>
+        </div>
+        <div class="fps-box">
+          <span class="fps-label">FPS</span>
+          <span id="hud-fps" class="fps-value">60</span>
+        </div>
+      </div>
+
+      <div class="telemetry-grid">
+        <div class="telemetry-cell highlight">
+          <span class="cell-label">현재 스케일 노치 (Scale Notch)</span>
+          <span id="hud-notch" class="cell-value">N1 — 1.70 m (S=1.000)</span>
+        </div>
+        <div class="telemetry-cell">
+          <span class="cell-label">Near / Far Clip (Frustum)</span>
+          <span id="hud-clip" class="cell-value">0.05000 m / 1200 m</span>
+        </div>
+        <div class="telemetry-cell">
+          <span class="cell-label">Camera-Relative (원점 상대 변환)</span>
+          <span id="hud-camrel-state" class="cell-value status-pass">ON · Float64 Rebased</span>
+        </div>
+        <div class="telemetry-cell">
+          <span class="cell-label">유효 GPU 버텍스 정밀도 (1 ULP)</span>
+          <span id="hud-ulp" class="cell-value">0.0000002 mm (Jitter 0px)</span>
+        </div>
+      </div>
+
+      <div class="section-divider">1. 생물 에셋 정규화 (Blender 5.3 Headless)</div>
+      <table class="report-table" id="creatures-table">
+        <thead>
+          <tr>
+            <th>생물종 (목표)</th>
+            <th>실측 오차율</th>
+            <th>폴리곤 감축</th>
+            <th>UV / 소켓</th>
+          </tr>
+        </thead>
+        <tbody id="creatures-tbody">
+          <tr><td colspan="4">Loading pipeline_report.json...</td></tr>
+        </tbody>
+      </table>
+
+      <div class="section-divider">2. GIS 수계 보정 &amp; 4대 바이옴 웨이트맵</div>
+      <div class="terrain-summary" id="terrain-summary">
+        Loading terrain telemetry...
+      </div>
+    </aside>
+
+    <!-- Bottom-Right Interactive Multi-Scale & Precision Controls (Step 5.2) -->
+    <section id="controls-panel" class="glass-panel">
+      <div class="control-group">
+        <div class="control-header">
+          <span class="control-title">다중 스케일 노치 전환 (마우스 휠 / 슬라이더)</span>
+          <span id="slider-readout" class="control-readout">1.70 m</span>
+        </div>
+        <input
+          id="scale-slider"
+          type="range"
+          min="0"
+          max="3"
+          step="0.005"
+          value="0"
+          aria-label="Multi-scale notch slider"
+        />
+        <div class="notch-buttons">
+          <button type="button" class="notch-btn active" data-notch="0" id="btn-n1">
+            <strong>N1</strong><span>1.7 m (왕게 실스캔)</span>
+          </button>
+          <button type="button" class="notch-btn" data-notch="1" id="btn-n3">
+            <strong>N3</strong><span>3.2 cm (줄기 접근)</span>
+          </button>
+          <button type="button" class="notch-btn" data-notch="2" id="btn-n4">
+            <strong>N4</strong><span>8 mm (딱정벌레)</span>
+          </button>
+          <button type="button" class="notch-btn" data-notch="3" id="btn-n5">
+            <strong>N5</strong><span>1.6 mm (비단벌레)</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="toggle-row">
+        <button type="button" id="btn-toggle-camrel" class="toggle-btn active">
+          <span class="dot"></span>
+          <span id="camrel-btn-text">Camera-Relative Rendering: ON (떨림 방지)</span>
+        </button>
+      </div>
+
+      <div class="sub-toggle-row">
+        <button type="button" id="btn-toggle-drift" class="sub-btn active">
+          미세 공전(Jitter 관찰): ON
+        </button>
+        <button type="button" id="btn-toggle-sockets" class="sub-btn active">
+          ARCH_02 관절 소켓: ON
+        </button>
+        <button type="button" id="btn-orbit-overview" class="sub-btn">
+          R=300m 구면 전체 뷰
+        </button>
+      </div>
+
+      <p class="control-hint">
+        마우스 휠: <code>N1(1.7m) ↔ N5(1.6mm)</code> 연속 스케일 다이빙 · 좌클릭 드래그: 궤도 회전 · <code>N5</code>에서 Camera-Relative OFF 전환 시 <code>R=300m</code> Float32 버텍스 지터 비교 가능
+      </p>
+    </section>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

@@ -1,0 +1,617 @@
+{
+  "projectName": "TERRA SCALE — Asset & Spherical GIS Pipeline PoC",
+  "updatedAt": "2026-12-21T16:03:57+0900",
+  "creaturesPipeline": {
+    "pipeline": "Blender Headless (bpy)",
+    "blenderVersion": "5.3.1",
+    "totalElapsedSeconds": 2.358,
+    "allPassed": true,
+    "creatures": [
+      {
+        "id": "macro_butterfly_or_fox",
+        "creatureID": "CR_08",
+        "commonNameKR": "왕게과 거대 갑각류 실스캔 (Lithodidae)",
+        "scientificName": "Lithodidae sp.",
+        "archetype": "ARCH_04_HERO_SCAN",
+        "optimalScaleNotch": 1,
+        "inputFile": "raw_assets/creatures/macro_butterfly_or_fox.glb",
+        "outputFile": "public/processed/creatures/macro_butterfly_or_fox.glb",
+        "targetLengthMeters": 0.6,
+        "actualMaxExtentMeters": 0.60000002,
+        "dimensionErrorPct": 4e-06,
+        "bboxMinBlenderZUpMeters": [
+          -0.26148027,
+          -0.30000001,
+          0.0
+        ],
+        "bboxMaxBlenderZUpMeters": [
+          0.26148027,
+          0.30000001,
+          0.29986972
+        ],
+        "bboxExtentsBlenderZUpMeters": [
+          0.52296054,
+          0.60000002,
+          0.29986972
+        ],
+        "pivotBottomCenterZ0Verified": true,
+        "forwardAxis": "+Y",
+        "yawAlignmentAppliedDeg": 144.469,
+        "before": {
+          "vertices": 92197,
+          "triangles": 150000,
+          "maxExtentRawUnits": 0.16898,
+          "hasUV": true,
+          "materialCount": 1
+        },
+        "after": {
+          "vertices": 13839,
+          "triangles": 13950,
+          "triangleBudget": 15000,
+          "withinBudget": true,
+          "vertexReductionPct": 84.99,
+          "triangleReductionPct": 90.7,
+          "hasUV": true,
+          "materialCount": 1
+        },
+        "sockets": {},
+        "elapsedSeconds": 0.866,
+        "passed": true,
+        "postExportAudit": {
+          "fileSizeBytes": 2810176,
+          "trimeshVertices": 13875,
+          "trimeshTriangles": 13950,
+          "gltfYUpBoundsMin": [
+            -0.26148027,
+            0.0,
+            -0.30000001
+          ],
+          "gltfYUpBoundsMax": [
+            0.26148027,
+            0.29986972,
+            0.30000001
+          ],
+          "gltfYUpExtents": [
+            0.52296054,
+            0.29986972,
+            0.60000002
+          ],
+          "gltfBottomYZeroVerified": true,
+          "maxExtentMeters": 0.60000002,
+          "dimensionErrorPct": 4e-06,
+          "uvVerified": true,
+          "materialVerified": true,
+          "embeddedSocketNodes": [],
+          "socketsVerified": true
+        }
+      },
+      {
+        "id": "meso_ladybug",
+        "creatureID": "CR_14",
+        "commonNameKR": "금속 딱정벌레 실스캔 (Psalidognathus)",
+        "scientificName": "Psalidognathus superbus",
+        "archetype": "ARCH_02_EXOSKELETON",
+        "optimalScaleNotch": 4,
+        "inputFile": "raw_assets/creatures/meso_ladybug.glb",
+        "outputFile": "public/processed/creatures/meso_ladybug.glb",
+        "targetLengthMeters": 0.007,
+        "actualMaxExtentMeters": 0.007,
+        "dimensionErrorPct": 7e-06,
+        "bboxMinBlenderZUpMeters": [
+          -0.00173599,
+          -0.0035,
+          0.0
+        ],
+        "bboxMaxBlenderZUpMeters": [
+          0.00173599,
+          0.0035,
+          0.00386455
+        ],
+        "bboxExtentsBlenderZUpMeters": [
+          0.00347198,
+          0.007,
+          0.00386455
+        ],
+        "pivotBottomCenterZ0Verified": true,
+        "forwardAxis": "+Y",
+        "yawAlignmentAppliedDeg": 102.156,
+        "before": {
+          "vertices": 88076,
+          "triangles": 149999,
+          "maxExtentRawUnits": 0.06229,
+          "hasUV": true,
+          "materialCount": 1
+        },
+        "after": {
+          "vertices": 5945,
+          "triangles": 5580,
+          "triangleBudget": 6000,
+          "withinBudget": true,
+          "vertexReductionPct": 93.25,
+          "triangleReductionPct": 96.28,
+          "hasUV": true,
+          "materialCount": 1
+        },
+        "sockets": {
+          "Socket_Leg_L1": {
+            "blenderZUpMeters": [
+              -0.0006573,
+              0.0020758,
+              0.0013081
+            ],
+            "gltfYUpMeters": [
+              -0.0006573,
+              0.0013081,
+              -0.0020758
+            ],
+            "footTipBlenderZUpMeters": [
+              -0.0013581,
+              0.0015452,
+              0.0005993
+            ]
+          },
+          "Socket_Leg_L2": {
+            "blenderZUpMeters": [
+              -0.0006654,
+              -0.0001377,
+              0.0012566
+            ],
+            "gltfYUpMeters": [
+              -0.0006654,
+              0.0012566,
+              0.0001377
+            ],
+            "footTipBlenderZUpMeters": [
+              -0.0012357,
+              6.63e-05,
+              0.0005559
+            ]
+          },
+          "Socket_Leg_L3": {
+            "blenderZUpMeters": [
+              -0.0005274,
+              -0.0019704,
+              0.0013306
+            ],
+            "gltfYUpMeters": [
+              -0.0005274,
+              0.0013306,
+              0.0019704
+            ],
+            "footTipBlenderZUpMeters": [
+              -0.0009305,
+              -0.0015655,
+              0.0006359
+            ]
+          },
+          "Socket_Leg_R1": {
+            "blenderZUpMeters": [
+              0.0005299,
+              0.00213,
+              0.0012218
+            ],
+            "gltfYUpMeters": [
+              0.0005299,
+              0.0012218,
+              -0.00213
+            ],
+            "footTipBlenderZUpMeters": [
+              0.0013722,
+              0.0017166,
+              0.0006239
+            ]
+          },
+          "Socket_Leg_R2": {
+            "blenderZUpMeters": [
+              0.000741,
+              0.000458,
+              0.0013267
+            ],
+            "gltfYUpMeters": [
+              0.000741,
+              0.0013267,
+              -0.000458
+            ],
+            "footTipBlenderZUpMeters": [
+              0.0011329,
+              9.18e-05,
+              0.0005175
+            ]
+          },
+          "Socket_Leg_R3": {
+            "blenderZUpMeters": [
+              0.0004848,
+              -0.0018388,
+              0.0013045
+            ],
+            "gltfYUpMeters": [
+              0.0004848,
+              0.0013045,
+              0.0018388
+            ],
+            "footTipBlenderZUpMeters": [
+              0.0009468,
+              -0.0013676,
+              0.0006022
+            ]
+          }
+        },
+        "elapsedSeconds": 0.789,
+        "passed": true,
+        "postExportAudit": {
+          "fileSizeBytes": 1986124,
+          "trimeshVertices": 5990,
+          "trimeshTriangles": 5580,
+          "gltfYUpBoundsMin": [
+            -0.00173599,
+            0.0,
+            -0.0035
+          ],
+          "gltfYUpBoundsMax": [
+            0.00173599,
+            0.00386455,
+            0.0035
+          ],
+          "gltfYUpExtents": [
+            0.00347198,
+            0.00386455,
+            0.007
+          ],
+          "gltfBottomYZeroVerified": true,
+          "maxExtentMeters": 0.007,
+          "dimensionErrorPct": 7e-06,
+          "uvVerified": true,
+          "materialVerified": true,
+          "embeddedSocketNodes": [
+            "Socket_Leg_L1",
+            "Socket_Leg_L2",
+            "Socket_Leg_L3",
+            "Socket_Leg_R1",
+            "Socket_Leg_R2",
+            "Socket_Leg_R3"
+          ],
+          "socketsVerified": true
+        }
+      },
+      {
+        "id": "micro_aphid",
+        "creatureID": "CR_02",
+        "commonNameKR": "비단벌레 미시 표본 실스캔 (Julodis)",
+        "scientificName": "Julodis sp. (Buprestidae)",
+        "archetype": "ARCH_02_EXOSKELETON",
+        "optimalScaleNotch": 5,
+        "inputFile": "raw_assets/creatures/micro_aphid.glb",
+        "outputFile": "public/processed/creatures/micro_aphid.glb",
+        "targetLengthMeters": 0.0018,
+        "actualMaxExtentMeters": 0.0018,
+        "dimensionErrorPct": 2e-06,
+        "bboxMinBlenderZUpMeters": [
+          -0.0009,
+          -0.0007742,
+          0.0
+        ],
+        "bboxMaxBlenderZUpMeters": [
+          0.0009,
+          0.0007742,
+          0.00072047
+        ],
+        "bboxExtentsBlenderZUpMeters": [
+          0.0018,
+          0.0015484,
+          0.00072047
+        ],
+        "pivotBottomCenterZ0Verified": true,
+        "forwardAxis": "+Y",
+        "yawAlignmentAppliedDeg": 110.458,
+        "before": {
+          "vertices": 78705,
+          "triangles": 140100,
+          "maxExtentRawUnits": 0.03714,
+          "hasUV": true,
+          "materialCount": 1
+        },
+        "after": {
+          "vertices": 2488,
+          "triangles": 2325,
+          "triangleBudget": 2500,
+          "withinBudget": true,
+          "vertexReductionPct": 96.84,
+          "triangleReductionPct": 98.34,
+          "hasUV": true,
+          "materialCount": 1
+        },
+        "sockets": {
+          "Socket_Leg_L1": {
+            "blenderZUpMeters": [
+              -0.0001991,
+              0.0004796,
+              0.0001258
+            ],
+            "gltfYUpMeters": [
+              -0.0001991,
+              0.0001258,
+              -0.0004796
+            ],
+            "footTipBlenderZUpMeters": [
+              -0.0002188,
+              0.0004022,
+              7.02e-05
+            ]
+          },
+          "Socket_Leg_L2": {
+            "blenderZUpMeters": [
+              -0.0002989,
+              0.0002332,
+              7.72e-05
+            ],
+            "gltfYUpMeters": [
+              -0.0002989,
+              7.72e-05,
+              -0.0002332
+            ],
+            "footTipBlenderZUpMeters": [
+              -0.0002846,
+              0.0002578,
+              6.85e-05
+            ]
+          },
+          "Socket_Leg_L3": {
+            "blenderZUpMeters": [
+              -0.0002412,
+              -0.0001954,
+              6.18e-05
+            ],
+            "gltfYUpMeters": [
+              -0.0002412,
+              6.18e-05,
+              0.0001954
+            ],
+            "footTipBlenderZUpMeters": [
+              -0.0002197,
+              -0.0001739,
+              2.17e-05
+            ]
+          },
+          "Socket_Leg_R1": {
+            "blenderZUpMeters": [
+              0.0001025,
+              0.000326,
+              0.0003494
+            ],
+            "gltfYUpMeters": [
+              0.0001025,
+              0.0003494,
+              -0.000326
+            ],
+            "footTipBlenderZUpMeters": [
+              0.0001082,
+              0.0002401,
+              0.0002013
+            ]
+          },
+          "Socket_Leg_R2": {
+            "blenderZUpMeters": [
+              0.0001007,
+              5.41e-05,
+              0.0003677
+            ],
+            "gltfYUpMeters": [
+              0.0001007,
+              0.0003677,
+              -5.41e-05
+            ],
+            "footTipBlenderZUpMeters": [
+              0.0001076,
+              3.54e-05,
+              0.0002039
+            ]
+          },
+          "Socket_Leg_R3": {
+            "blenderZUpMeters": [
+              9.93e-05,
+              -0.0002625,
+              0.000392
+            ],
+            "gltfYUpMeters": [
+              9.93e-05,
+              0.000392,
+              0.0002625
+            ],
+            "footTipBlenderZUpMeters": [
+              0.0001216,
+              -0.000159,
+              0.0002293
+            ]
+          }
+        },
+        "elapsedSeconds": 0.703,
+        "passed": true,
+        "postExportAudit": {
+          "fileSizeBytes": 967120,
+          "trimeshVertices": 2502,
+          "trimeshTriangles": 2325,
+          "gltfYUpBoundsMin": [
+            -0.0009,
+            0.0,
+            -0.0007742
+          ],
+          "gltfYUpBoundsMax": [
+            0.0009,
+            0.00072047,
+            0.0007742
+          ],
+          "gltfYUpExtents": [
+            0.0018,
+            0.00072047,
+            0.0015484
+          ],
+          "gltfBottomYZeroVerified": true,
+          "maxExtentMeters": 0.0018,
+          "dimensionErrorPct": 2e-06,
+          "uvVerified": true,
+          "materialVerified": true,
+          "embeddedSocketNodes": [
+            "Socket_Leg_L1",
+            "Socket_Leg_L2",
+            "Socket_Leg_L3",
+            "Socket_Leg_R1",
+            "Socket_Leg_R2",
+            "Socket_Leg_R3"
+          ],
+          "socketsVerified": true
+        }
+      }
+    ]
+  },
+  "terrainPipeline": {
+    "inputGeoTIFF": {
+      "inputFile": "raw_assets/terrain/real_srtm_etopo1_mtfuji_suruga_z9_453_202.tif",
+      "reader": "rasterio 1.5.2 (GDAL 3.12.2)",
+      "crs": "EPSG:3857",
+      "width": 512,
+      "height": 512,
+      "dtype": "int16",
+      "bounds": {
+        "lonMin": 138.51562,
+        "latMin": 34.88593,
+        "lonMax": 139.21875,
+        "latMax": 35.46067
+      }
+    },
+    "hydroEnforcement": {
+      "lakePixelsCarved": 421,
+      "lakeMaxDepthCarvedMeters": 20.17,
+      "riverMaxIncisionMeters": 88.93,
+      "riverUphillViolationsBefore": 97,
+      "riverUphillViolationsAfter": 0,
+      "elevationMinBeforeMeters": -1642.0,
+      "elevationMaxBeforeMeters": 3719.0,
+      "elevationMinAfterMeters": -1642.0,
+      "elevationMaxAfterMeters": 3719.0
+    },
+    "climateAndBiomes": {
+      "lapseRateRule": "-0.65°C / 100m",
+      "temperatureRangeCelsius": [
+        -2.94,
+        21.53
+      ],
+      "slopeRangeDegrees": [
+        0.0,
+        85.41
+      ],
+      "moistureRange": [
+        0.0,
+        1.0
+      ],
+      "biomeChannels": {
+        "R_TemperateMeadow": {
+          "meanWeightPct": 39.32,
+          "dominantPixels": 92628,
+          "dominantPct": 35.33
+        },
+        "G_RedDesert": {
+          "meanWeightPct": 33.38,
+          "dominantPixels": 98720,
+          "dominantPct": 37.66
+        },
+        "B_ArcticSnowfield": {
+          "meanWeightPct": 1.02,
+          "dominantPixels": 2077,
+          "dominantPct": 0.79
+        },
+        "A_CoastalDeepOcean": {
+          "meanWeightPct": 26.29,
+          "dominantPixels": 68719,
+          "dominantPct": 26.21
+        }
+      }
+    },
+    "weightmapIntegrity": {
+      "totalPixelsChecked": 262144,
+      "validPixelsSum255": 262144,
+      "invalidPixels": 0,
+      "minPixelSum": 255,
+      "maxPixelSum": 255,
+      "passed": true
+    },
+    "outputs": {
+      "heightmap16BitPng": "public/processed/terrain/heightmap_hydro_16bit.png",
+      "heightmapFloat32GeoTiff": "public/processed/terrain/heightmap_hydro.tif",
+      "heightmapFloat32Bin": "public/processed/terrain/heightmap_hydro_f32.bin",
+      "biomeWeightmapRgbaPng": "public/processed/terrain/biome_weightmap.png",
+      "biomeWeightmapRgbaBin": "public/processed/terrain/biome_weightmap_rgba.bin",
+      "biomePreviewRgbPng": "public/processed/terrain/biome_preview_rgb.png"
+    },
+    "gridShape": [
+      512,
+      512
+    ],
+    "heightEncodingRangeMeters": [
+      -1642.0,
+      3719.0
+    ],
+    "elapsedSeconds": 0.354,
+    "passed": true
+  },
+  "allPipelinesPassed": true,
+  "licenseAudit": {
+    "checkedAt": "2026-12-21T16:03:57+0900",
+    "totalAssetsChecked": 4,
+    "allCommercialSafe": true,
+    "creditsFile": "CREDITS.md",
+    "records": [
+      {
+        "category": "3D Creature Scan",
+        "assetId": "macro_butterfly_or_fox",
+        "creatureID": "CR_08",
+        "title": "왕게과 거대 갑각류 실스캔 (Lithodidae) (Lithodidae sp.)",
+        "repository": "Smithsonian Open Access 3D (NMNH Invertebrate Zoology)",
+        "specimenId": "3d_package:451bcb49-01f9-4030-9d89-6f976b64572b",
+        "sourceUrl": "https://3d-api.si.edu/content/document/3d_package:451bcb49-01f9-4030-9d89-6f976b64572b/Lithodidae-150k-2048-medium.glb",
+        "license": "CC0-1.0",
+        "attribution": "Smithsonian Institution Digitization Program Office / NMNH",
+        "commercialAllowed": true,
+        "reason": "Approved commercial-safe license (CC0-1.0)"
+      },
+      {
+        "category": "3D Creature Scan",
+        "assetId": "meso_ladybug",
+        "creatureID": "CR_14",
+        "title": "금속 딱정벌레 실스캔 (Psalidognathus) (Psalidognathus superbus)",
+        "repository": "Smithsonian Open Access 3D (NMNH Entomology)",
+        "specimenId": "3d_package:991f0339-b7bd-4fe1-8ab2-85cd5ae038fb",
+        "sourceUrl": "https://3d-api.si.edu/content/document/3d_package:991f0339-b7bd-4fe1-8ab2-85cd5ae038fb/Psalidognathus_superbus-150k-2048-medium.glb",
+        "license": "CC0-1.0",
+        "attribution": "Smithsonian Institution Digitization Program Office / NMNH Entomology",
+        "commercialAllowed": true,
+        "reason": "Approved commercial-safe license (CC0-1.0)"
+      },
+      {
+        "category": "3D Creature Scan",
+        "assetId": "micro_aphid",
+        "creatureID": "CR_02",
+        "title": "비단벌레 미시 표본 실스캔 (Julodis) (Julodis sp. (Buprestidae))",
+        "repository": "Smithsonian Open Access 3D (NMNH Entomology)",
+        "specimenId": "3d_package:4cc2228f-6772-4878-971d-04e4893c94cd",
+        "sourceUrl": "https://3d-api.si.edu/content/document/3d_package:4cc2228f-6772-4878-971d-04e4893c94cd/Julodis_undetermined-150k-2048-medium.glb",
+        "license": "CC0-1.0",
+        "attribution": "Smithsonian Institution Digitization Program Office / NMNH Entomology",
+        "commercialAllowed": true,
+        "reason": "Approved commercial-safe license (CC0-1.0)"
+      },
+      {
+        "category": "GIS Elevation & Bathymetry GeoTIFF",
+        "assetId": "mtfuji_surugatrench_z9_453_202",
+        "creatureID": "GIS_DEM",
+        "title": "Mt. Fuji (+3,719m), Fuji Five Lakes & Suruga Bay Trench (-1,642m) 512x512 GeoTIFF",
+        "repository": "AWS Open Data Registry — Terrain Tiles (NASA SRTM + USGS GMTED + NOAA ETOPO1)",
+        "specimenId": "geotiff/9/453/202.tif",
+        "sourceUrl": "https://s3.amazonaws.com/elevation-tiles-prod/geotiff/9/453/202.tif",
+        "license": "Public Domain (NASA SRTM / NOAA ETOPO1 / USGS GMTED Open Data)",
+        "attribution": "Mapzen / Tilezen / Linux Foundation AWS Open Data (SRTM, GMTED2010, ETOPO1)",
+        "commercialAllowed": true,
+        "reason": "Approved commercial-safe license (Public Domain (NASA SRTM / NOAA ETOPO1 / USGS GMTED Open Data))"
+      }
+    ]
+  }
+}

@@ -2,6 +2,7 @@
 
 본 저장소는 1인칭 다중 스케일(`1.7m ~ 1.6mm`) 구형 행성 생태 탐험 샌드박스 **《TERRA SCALE》** 본 개발 착수 전 수행한 **오프라인 에셋 정규화 및 구면 GIS 지형 데이터 파이프라인 기술 검증(PoC)** 프로젝트입니다.
 
+- **라이브 데모 (GCP Spark Free Tier):** [https://terra-scale-modelling.web.app](https://terra-scale-modelling.web.app)
 - **기획·기술 기준 문서:** [`docs/08_asset_data_pipeline_spec.md`](docs/08_asset_data_pipeline_spec.md), [`docs/02_technical_tdd.md`](docs/02_technical_tdd.md)
 - **상업 라이선스 감사 및 데이터 출처:** [`CREDITS.md`](CREDITS.md) (`100% CC0-1.0 / Public Domain`)
 

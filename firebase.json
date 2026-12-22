@@ -6,19 +6,13 @@
       "**/.*",
       "**/node_modules/**"
     ],
-    "rewrites": [
-      {
-        "source": "**",
-        "destination": "/index.html"
-      }
-    ],
     "headers": [
       {
-        "source": "**/*.@(glb|bin|png|tif)",
+        "source": "**",
         "headers": [
           {
-            "key": "Cache-Control",
-            "value": "public, max-age=3600"
+            "key": "X-Robots-Tag",
+            "value": "all"
           },
           {
             "key": "Access-Control-Allow-Origin",
@@ -27,11 +21,11 @@
         ]
       },
       {
-        "source": "**/*.json",
+        "source": "**/*.@(glb|bin|png|tif)",
         "headers": [
           {
             "key": "Cache-Control",
-            "value": "no-cache"
+            "value": "public, max-age=3600"
           }
         ]
       }

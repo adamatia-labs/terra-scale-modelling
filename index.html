@@ -3,13 +3,55 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>TERRA SCALE — Multi-Scale QuadSphere & Asset Pipeline Inspector</title>
-    <link rel="stylesheet" href="/src/style.css" />
+    <meta name="robots" content="index, follow, max-snippet:-1, max-image-preview:large" />
+    <title>TERRA SCALE — 에셋 정규화 &amp; 구면 GIS 데이터 파이프라인 기술 검증 (PoC Report &amp; WebGL Inspector)</title>
+    <meta
+      name="description"
+      content="TERRA SCALE 본 개발 전 기술 검증(PoC): Smithsonian CC0 15만 폴리곤 박물관 3D 생물 스캔 3종(0.60m~1.8mm) Blender 5.3 헤드리스 정규화(오차 0.00001% 이하, 90.7~98.3% 감축), NASA SRTM+NOAA ETOPO1 후지산·스루가 해구 512x512 GeoTIFF 수계 보정(역류 97→0건) 및 합=255 4대 바이옴 웨이트맵(262,144px 전수 통과), R=300m QuadSphere 다중 스케일(1.7m~1.6mm) Camera-Relative Float64 지터 방지 검증."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="TERRA SCALE — Multi-Scale 3D Asset &amp; Spherical GIS Pipeline PoC" />
+    <meta
+      property="og:description"
+      content="Smithsonian NMNH CC0 3D 스캔 정규화(0.60m~1.8mm, 오차 0.00001% 이하) · SRTM+ETOPO1 지형 수계 보정 및 합=255 바이옴 스플랫맵 · R=300m 구면 Camera-Relative 지터 방지 검증 완료 (ALL PASS)."
+    />
+    <meta property="og:image" content="./processed/preview_3d_n5.png" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="alternate" type="text/plain" title="LLM Summary" href="./llms.txt" />
+    <link rel="preload" as="fetch" href="./processed/pipeline_report.json" crossorigin="anonymous" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "TechArticle",
+        "headline": "TERRA SCALE — 에셋 전처리 및 구면 지형 데이터 파이프라인 기술 검증 (PoC)",
+        "description": "외부 3D 생물 스캔 실측 m/mm 정규화·폴리곤 감축, 실측 GeoTIFF 수계 보정·합=255 바이옴 웨이트맵 생성, R=300m QuadSphere 다중 스케일(1.7m~1.6mm) Camera-Relative 렌더링 지터 방지 검증 리포트",
+        "author": {
+          "@type": "Organization",
+          "name": "adamatia-labs"
+        },
+        "codeRepository": "https://github.com/adamatia-labs/terra-scale-modelling",
+        "keywords": "TERRA SCALE, Blender Headless, glTF, Smithsonian 3D CC0, GeoTIFF, GDAL, rasterio, Hydro-enforcement, QuadSphere, Camera-Relative Rendering, Three.js",
+        "about": {
+          "@type": "Dataset",
+          "name": "TERRA SCALE Pipeline Verification Telemetry",
+          "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "variableMeasured": [
+            "CR_08 Lithodidae (0.600000m, 0.00000% error, 150000->13950 tris, -90.7%)",
+            "CR_14 Psalidognathus superbus (0.007000m, 0.00001% error, 149999->5580 tris, -96.3%, 6 ARCH_02 sockets)",
+            "CR_02 Julodis sp. (0.001800m, 0.00000% error, 140100->2325 tris, -98.3%, 6 ARCH_02 sockets)",
+            "SRTM+ETOPO1 512x512 Hydro-enforcement (Lake -20.17m, River uphill violations 97->0)",
+            "4-Biome RGBA uint8 Splatmap Integrity (262144/262144 pixels exact sum=255, 0 invalid pixels)",
+            "Camera-Relative Origin Rebasing at 1.6mm (OFF: 0.0305mm ULP ~17px jitter -> ON: 0.23nm ULP 0px jitter)"
+          ]
+        }
+      }
+    </script>
+    <link rel="stylesheet" href="./src/style.css" />
   </head>
   <body>
-    <div id="canvas-container"></div>
+    <div id="canvas-container" aria-label="3D Multi-Scale QuadSphere WebGL Viewport"></div>
 
-    <!-- Top-Left Pipeline Report & Precision Telemetry HUD (Step 5.3) -->
+    <!-- Top-Left Pre-Rendered Pipeline Report & Precision Telemetry HUD (Step 5.3 — SSG Pre-Populated for Crawlers) -->
     <aside id="hud-report" class="glass-panel">
       <div class="hud-header">
         <div>
@@ -18,18 +60,18 @@
         </div>
         <div class="fps-box">
           <span class="fps-label">FPS</span>
-          <span id="hud-fps" class="fps-value">60</span>
+          <span id="hud-fps" class="fps-value">120</span>
         </div>
       </div>
 
       <div class="telemetry-grid">
         <div class="telemetry-cell highlight">
           <span class="cell-label">현재 스케일 노치 (Scale Notch)</span>
-          <span id="hud-notch" class="cell-value">N1 — 1.70 m (S=1.000)</span>
+          <span id="hud-notch" class="cell-value">N1 — 1.70 m (S=1.0000)</span>
         </div>
         <div class="telemetry-cell">
           <span class="cell-label">Near / Far Clip (Frustum)</span>
-          <span id="hud-clip" class="cell-value">0.05000 m / 1200 m</span>
+          <span id="hud-clip" class="cell-value">0.0500 m / 1400 m</span>
         </div>
         <div class="telemetry-cell">
           <span class="cell-label">Camera-Relative (원점 상대 변환)</span>
@@ -37,11 +79,11 @@
         </div>
         <div class="telemetry-cell">
           <span class="cell-label">유효 GPU 버텍스 정밀도 (1 ULP)</span>
-          <span id="hud-ulp" class="cell-value">0.0000002 mm (Jitter 0px)</span>
+          <span id="hud-ulp" class="cell-value status-pass">0.23 nm @ N5 (Jitter 0 px)</span>
         </div>
       </div>
 
-      <div class="section-divider">1. 생물 에셋 정규화 (Blender 5.3 Headless)</div>
+      <div class="section-divider">1. 생물 에셋 정규화 (Blender 5.3 Headless · Smithsonian CC0)</div>
       <table class="report-table" id="creatures-table">
         <thead>
           <tr>
@@ -52,13 +94,45 @@
           </tr>
         </thead>
         <tbody id="creatures-tbody">
-          <tr><td colspan="4">Loading pipeline_report.json...</td></tr>
+          <tr>
+            <td><strong>CR_08</strong> 왕게과 (0.60m)</td>
+            <td class="status-pass">0.00000%</td>
+            <td>-90.7% (13,950)</td>
+            <td class="status-pass">UV✓ · Hero</td>
+          </tr>
+          <tr>
+            <td><strong>CR_14</strong> 금속 (7.0mm)</td>
+            <td class="status-pass">0.00001%</td>
+            <td>-96.3% (5,580)</td>
+            <td class="status-pass">UV✓ · 6 Sock</td>
+          </tr>
+          <tr>
+            <td><strong>CR_02</strong> 비단벌레 (1.8mm)</td>
+            <td class="status-pass">0.00000%</td>
+            <td>-98.3% (2,325)</td>
+            <td class="status-pass">UV✓ · 6 Sock</td>
+          </tr>
         </tbody>
       </table>
 
-      <div class="section-divider">2. GIS 수계 보정 &amp; 4대 바이옴 웨이트맵</div>
+      <div class="section-divider">2. GIS 수계 보정 &amp; 4대 바이옴 웨이트맵 (SRTM+ETOPO1)</div>
       <div class="terrain-summary" id="terrain-summary">
-        Loading terrain telemetry...
+        <div class="terrain-item">
+          <span>웨이트맵 합=255 검증</span>
+          <strong class="status-pass">PASS (262,144 px)</strong>
+        </div>
+        <div class="terrain-item">
+          <span>상업 라이선스 / 오차</span>
+          <strong class="status-pass">CC0·PD PASS / 0px</strong>
+        </div>
+        <div class="terrain-item">
+          <span>실측 호수 수심 복원</span>
+          <strong>-20.17 m (421 px)</strong>
+        </div>
+        <div class="terrain-item">
+          <span>실측 하천 역류 제거</span>
+          <strong class="status-pass">97건 → 0건</strong>
+        </div>
       </div>
     </aside>
 
@@ -101,15 +175,18 @@
         </button>
       </div>
 
-      <div class="sub-toggle-row">
+      <div class="sub-toggle-row four-cols">
         <button type="button" id="btn-toggle-drift" class="sub-btn active">
-          미세 공전(Jitter 관찰): ON
+          미세 공전: ON
         </button>
         <button type="button" id="btn-toggle-sockets" class="sub-btn active">
-          ARCH_02 관절 소켓: ON
+          관절 소켓: ON
         </button>
         <button type="button" id="btn-orbit-overview" class="sub-btn">
-          R=300m 구면 전체 뷰
+          R=300m 구면 뷰
+        </button>
+        <button type="button" id="btn-toggle-report" class="sub-btn">
+          📄 검증 리포트
         </button>
       </div>
 
@@ -118,6 +195,120 @@
       </p>
     </section>
 
-    <script type="module" src="/src/main.js"></script>
+    <!-- Pre-Rendered Semantic Technical Verification Report (Readable by Crawlers, Non-JS Clients & Non-WebGL Fallback) -->
+    <main id="static-poc-report" class="report-drawer webgl-collapsed" aria-label="TERRA SCALE PoC Technical Verification Report">
+      <article class="report-card glass-panel">
+        <div class="report-card-header">
+          <div>
+            <span class="badge-title">STATIC &amp; CRAWLER-ACCESSIBLE REPORT · ALL PIPELINES PASSED</span>
+            <h2>《TERRA SCALE》 에셋 전처리 및 구면 지형 데이터 파이프라인 PoC 최종 결과</h2>
+          </div>
+          <button type="button" id="btn-close-report" class="close-report-btn" aria-label="리포트 닫기">
+            3D 뷰어로 돌아가기 ✕
+          </button>
+        </div>
+
+        <p class="report-lead">
+          수작업 개입 없이 <strong>(1) 외부 박물관 3D 생물 스캔의 실측 m/mm 정규화 및 폴리곤 감축</strong>,
+          <strong>(2) 실측 위성·해양 수심 GeoTIFF의 오프라인 수계 보정 및 합=255 4대 바이옴 웨이트맵 생성</strong>,
+          <strong>(3) 반지름 R = 300m QuadSphere 구면 지형 위 1.7m ~ 1.6mm 다중 스케일 렌더링 및 Camera-Relative 부동소수점 지터(Jitter) 방지</strong>가
+          모두 통과(<code>ALL PASS</code>)함을 검증했습니다.
+          (<a href="./processed/pipeline_report.json" target="_blank" rel="noopener">원본 JSON: pipeline_report.json</a> ·
+          <a href="./llms.txt" target="_blank" rel="noopener">AI 요약본: llms.txt</a> ·
+          <a href="https://github.com/adamatia-labs/terra-scale-modelling" target="_blank" rel="noopener">GitHub 저장소</a>)
+        </p>
+
+        <div class="report-preview-grid">
+          <figure class="preview-figure">
+            <img
+              src="./processed/preview_3d_n5.png"
+              alt="N5 (1.60mm) 초접사 렌더링 — Smithsonian NMNH Julodis 1.8mm 비단벌레 실스캔 및 ARCH_02 관절 소켓"
+              loading="lazy"
+            />
+            <figcaption>
+              <strong>[N5 · 1.60mm 초접사 WebGL 검증 스냅샷]</strong> Smithsonian 곤충학 실스캔(<code>140,100 → 2,325 tris</code>, 오차 <code>0.00000%</code>, Near Clip <code>0.08mm</code>, <code>1 ULP = 0.23 nm</code>, <code>Jitter 0 px</code>)
+            </figcaption>
+          </figure>
+          <figure class="preview-figure">
+            <img
+              src="./processed/terrain/biome_preview_rgb.png"
+              alt="NASA SRTM + NOAA ETOPO1 후지산(+3,719m) 및 스루가만 해구(-1,642m) 수계 보정 4대 바이옴 웨이트맵 프리뷰"
+              loading="lazy"
+            />
+            <figcaption>
+              <strong>[실측 SRTM+ETOPO1 512×512 4대 바이옴 스플랫맵]</strong> 후지산 설원(<code>+3,719m</code>, <code>-2.94°C</code>) · 화산 건조 사면 · 온대림 · 스루가만 해구(<code>-1,642m</code>), <code>262,144 px</code> 전수 합=255 검증 통과
+            </figcaption>
+          </figure>
+        </div>
+
+        <h3>1. 생물 3종 Blender 5.3.1 헤드리스 정규화 결과 (Smithsonian Open Access 3D · CC0-1.0)</h3>
+        <table class="static-detail-table">
+          <thead>
+            <tr>
+              <th>생물 ID / 실물 표본</th>
+              <th>아키타입</th>
+              <th>목표 체장 → 정규화 실측 (오차율)</th>
+              <th>폴리곤 감축 (예산 기준)</th>
+              <th>피벗 · 정면축 · UV · 관절 소켓</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>CR_08 왕게과</strong> (<em>Lithodidae</em> sp., NMNH IZ)</td>
+              <td><code>ARCH_04</code></td>
+              <td><code>0.600000 m</code> → <code>0.600000 m</code> (<strong>0.00000%</strong>)</td>
+              <td><code>150,000 → 13,950 tris</code> (<strong>-90.7%</strong>, ≤15,000)</td>
+              <td><code>Z=0</code> · <code>+Y</code> · 2K UV✓ · Mat✓ (0.87s)</td>
+            </tr>
+            <tr>
+              <td><strong>CR_14 금속 딱정벌레</strong> (<em>Psalidognathus superbus</em>, NMNH)</td>
+              <td><code>ARCH_02</code></td>
+              <td><code>0.007000 m</code> → <code>0.007000 m</code> (<strong>0.00001%</strong>)</td>
+              <td><code>149,999 → 5,580 tris</code> (<strong>-96.3%</strong>, ≤6,000)</td>
+              <td><code>Z=0</code> · <code>+Y</code> · 2K UV✓ · <strong>Socket_Leg_L1~L3, R1~R3 (6개)</strong> (0.79s)</td>
+            </tr>
+            <tr>
+              <td><strong>CR_02 비단벌레 미시 표본</strong> (<em>Julodis</em> sp., NMNH)</td>
+              <td><code>ARCH_02</code></td>
+              <td><code>0.001800 m</code> → <code>0.001800 m</code> (<strong>0.00000%</strong>)</td>
+              <td><code>140,100 → 2,325 tris</code> (<strong>-98.3%</strong>, ≤2,500)</td>
+              <td><code>Z=0</code> · <code>+Y</code> · 2K UV✓ · <strong>Socket_Leg_L1~L3, R1~R3 (6개)</strong> (0.70s)</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <h3>2. GIS 지형 수계 보정 및 바이옴 스플랫맵 무결성 (rasterio 1.5.2 / GDAL 3.12.2)</h3>
+        <ul class="report-list">
+          <li><strong>원천 데이터:</strong> AWS Open Data Terrain Tiles (<code>geotiff/9/453/202.tif</code> — NASA SRTM + USGS GMTED + NOAA ETOPO1 통합 16-bit 512×512 GeoTIFF, 고도 <code>-1,642m ~ +3,719m</code>, Public Domain).</li>
+          <li><strong>오프라인 수계 보정(Hydro-enforcement):</strong> SRTM 레이더 반사로 평탄화된 실제 화산호 4곳(후지 5호 등 <code>421 px</code>) 수조를 최대 <code>-20.17 m</code> 음각 복원하고, Priority-Flood + D8 유량 누적으로 추출한 주요 하천 4개 줄기의 DEM 역류 오류를 <strong><code>97건 → 0건</code></strong>으로 완전 제거.</li>
+          <li><strong>기온 체감률(<code>-0.65°C / 100m</code>) 기반 4대 바이옴 분포:</strong> 온대 들판·숲(<code>R</code> 평균 <code>40.80%</code>), 건조 화산·적색 사막(<code>G</code> 평균 <code>31.93%</code>), 고산·북극 설원(<code>B</code> 후지산 설봉 <code>0.75%</code>, 최저 <code>-2.94°C</code>), 해안·심해(<code>A</code> 스루가만 해구 <code>26.52%</code>).</li>
+          <li><strong>무결성 전수 검사:</strong> Hamilton 최대 잔여법 양자화 후 디스크 PNG 재로드 검사 결과 <strong><code>262,144 / 262,144</code> 전 픽셀 <code>R + G + B + A == 255</code> (<code>불일치 0픽셀</code>)</strong> 통과.</li>
+        </ul>
+
+        <h3>3. 다중 스케일(1.7m ~ 1.6mm) 프러스텀 및 Camera-Relative 지터(Jitter) 검증</h3>
+        <ul class="report-list">
+          <li><strong>전 노치 클리핑 0%:</strong> <code>Orbit(R=300m, Near 1.0m)</code> → <code>N1(1.70m, Near 50mm)</code> → <code>N3(3.20cm, Near 2.0mm)</code> → <code>N4(8.00mm, Near 0.40mm)</code> → <code>N5(1.60mm, Near 0.08mm)</code> 동적 Near Clip 및 <code>logarithmicDepthBuffer</code> 연동으로 전 구간 근접·원경 클리핑 없음 (<code>109~120 FPS</code>).</li>
+          <li><strong>Camera-Relative Rendering OFF (행성 원점 <code>R=300m</code> GPU Float32):</strong> 월드 좌표 약 <code>309 m</code> 구간에서 32비트 부동소수점 정밀도가 <code>1 ULP = 0.0305 mm</code>로 저하되어 <code>1.60 mm</code> 초접사 시 화면 높이 기준 <strong>약 <code>17 px</code> 단위의 극심한 버텍스 양자화 떨림</strong> 발생 확인.</li>
+          <li><strong>Camera-Relative Rendering ON (CPU Float64 카메라 원점 상대 변환):</strong> 카메라 기준 상대 좌표 차감 후 GPU에 업로드하여 유효 정밀도를 <strong><code>1 ULP = 0.23 nm</code> (<code>Jitter 0 px</code>)</strong>로 개선, 초접사 미세 공전 시에도 완벽히 매끄러운 렌더링 검증 완료.</li>
+        </ul>
+      </article>
+    </main>
+
+    <noscript>
+      <style>
+        #static-poc-report.webgl-collapsed {
+          display: block !important;
+          position: static !important;
+          opacity: 1 !important;
+          pointer-events: auto !important;
+        }
+        #canvas-container,
+        #controls-panel {
+          display: none !important;
+        }
+      </style>
+    </noscript>
+
+    <script type="module" src="./src/main.js"></script>
   </body>
 </html>

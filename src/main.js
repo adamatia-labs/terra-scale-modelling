@@ -617,15 +617,55 @@ function attachSocketGizmos(creatureScene, markerRadius) {
   }};
 }
 
+function enableStaticFallbackMode(reason) {
+  console.info("[TERRA SCALE] Activating static non-WebGL report fallback:", reason);
+  document.body.classList.add("static-fallback-mode");
+  const reportDrawer = document.getElementById("static-poc-report");
+  if (reportDrawer) reportDrawer.classList.remove("webgl-collapsed");
+}
+
+function setupReportDrawerControls() {
+  const reportDrawer = document.getElementById("static-poc-report");
+  const btnOpen = document.getElementById("btn-toggle-report");
+  const btnClose = document.getElementById("btn-close-report");
+  if (!reportDrawer) return;
+
+  if (btnOpen) {
+    btnOpen.addEventListener("click", () => {
+      const isHidden = reportDrawer.classList.toggle("webgl-collapsed");
+      btnOpen.classList.toggle("active", !isHidden);
+    });
+  }
+  if (btnClose) {
+    btnClose.addEventListener("click", () => {
+      reportDrawer.classList.add("webgl-collapsed");
+      if (btnOpen) btnOpen.classList.remove("active");
+    });
+  }
+}
+
 async function init() {
+  setupReportDrawerControls();
   const container = document.getElementById("canvas-container");
 
-  // Logarithmic depth buffer allows seamless rendering from 0.08mm near plane out to 1200m horizon!
-  const renderer = new THREE.WebGLRenderer({
-    antialias: true,
-    powerPreference: "high-performance",
-    logarithmicDepthBuffer: true,
-  });
+  // Graceful fallback for headless crawlers / environments without WebGL GPU context
+  let renderer;
+  try {
+    const testCanvas = document.createElement("canvas");
+    const gl = testCanvas.getContext("webgl2") || testCanvas.getContext("webgl");
+    if (!gl) {
+      enableStaticFallbackMode("WebGL context unavailable");
+      return;
+    }
+    renderer = new THREE.WebGLRenderer({
+      antialias: true,
+      powerPreference: "high-performance",
+      logarithmicDepthBuffer: true,
+    });
+  } catch (webglErr) {
+    enableStaticFallbackMode(webglErr?.message || "WebGLRenderer creation failed");
+    return;
+  }
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -645,11 +685,11 @@ async function init() {
   const worldRoot = new THREE.Group();
   scene.add(worldRoot);
 
-  // Load pipeline_report.json + binary terrain buffers in parallel
+  // Load pipeline_report.json + binary terrain buffers in parallel (relative URLs for root & GitHub Pages subpath!)
   const [report, demBuf, splatBuf] = await Promise.all([
-    fetch("/processed/pipeline_report.json").then((r) => r.json()),
-    fetch("/processed/terrain/heightmap_hydro_f32.bin").then((r) => r.arrayBuffer()),
-    fetch("/processed/terrain/biome_weightmap_rgba.bin").then((r) => r.arrayBuffer()),
+    fetch("./processed/pipeline_report.json").then((r) => r.json()),
+    fetch("./processed/terrain/heightmap_hydro_f32.bin").then((r) => r.arrayBuffer()),
+    fetch("./processed/terrain/biome_weightmap_rgba.bin").then((r) => r.arrayBuffer()),
   ]);
 
   populateReportHud(report);
@@ -743,9 +783,9 @@ async function init() {
     new Promise((resolve, reject) => loader.load(url, resolve, undefined, reject));
 
   const [foxGltf, ladybugGltf, aphidGltf] = await Promise.all([
-    loadGlb("/processed/creatures/macro_butterfly_or_fox.glb"),
-    loadGlb("/processed/creatures/meso_ladybug.glb"),
-    loadGlb("/processed/creatures/micro_aphid.glb"),
+    loadGlb("./processed/creatures/macro_butterfly_or_fox.glb"),
+    loadGlb("./processed/creatures/meso_ladybug.glb"),
+    loadGlb("./processed/creatures/micro_aphid.glb"),
   ]);
 
   const patchGlbMaterials = (root) => {
@@ -943,7 +983,7 @@ async function init() {
   btnToggleDrift.addEventListener("click", () => {
     state.microDrift = !state.microDrift;
     btnToggleDrift.classList.toggle("active", state.microDrift);
-    btnToggleDrift.textContent = `미세 공전(Jitter 관찰): ${state.microDrift ? "ON" : "OFF"}`;
+    btnToggleDrift.textContent = `미세 공전: ${state.microDrift ? "ON" : "OFF"}`;
   });
 
   btnToggleSockets.addEventListener("click", () => {
@@ -951,7 +991,7 @@ async function init() {
     ladybugSockets.toggle(state.showSockets);
     aphidSockets.toggle(state.showSockets);
     btnToggleSockets.classList.toggle("active", state.showSockets);
-    btnToggleSockets.textContent = `ARCH_02 관절 소켓: ${state.showSockets ? "ON" : "OFF"}`;
+    btnToggleSockets.textContent = `관절 소켓: ${state.showSockets ? "ON" : "OFF"}`;
   });
 
   btnOrbitOverview.addEventListener("click", () => {
@@ -1256,5 +1296,6 @@ function populateReportHud(report) {
 }
 
 init().catch((err) => {
-  console.error("[TERRA SCALE Inspector Fatal Error]", err);
+  console.warn("[TERRA SCALE Inspector Fallback]", err);
+  enableStaticFallbackMode(err?.message || "Runtime fallback");
 });

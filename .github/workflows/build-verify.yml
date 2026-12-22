@@ -1,10 +1,18 @@
-name: Build & Verify WebGL Inspector
+name: Build, Verify & Deploy GitHub Pages
 
 on:
   push:
     branches: [main]
-  pull_request:
-    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: false
 
 jobs:
   build:
@@ -17,12 +25,29 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
-      - name: Verify processed pipeline report integrity
+      - name: Verify processed pipeline report & static crawler HTML
         run: |
           node -e '
             const fs = require("fs");
             const r = JSON.parse(fs.readFileSync("public/processed/pipeline_report.json", "utf8"));
             if (!r.allPipelinesPassed) throw new Error("Pipeline report did not pass!");
             if (r.terrainPipeline.weightmapIntegrity.invalidPixels !== 0) throw new Error("Weightmap sum!=255!");
-            console.log("Verified pipeline_report.json: ALL PASS");
+            const html = fs.readFileSync("dist/index.html", "utf8");
+            if (!html.includes("262,144") || !html.includes("CR_08")) throw new Error("Static SSG telemetry missing!");
+            console.log("Verified pipeline_report.json & static crawler HTML: ALL PASS");
           '
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: ./dist
+
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

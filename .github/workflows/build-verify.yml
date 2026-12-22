@@ -48,7 +48,7 @@ jobs:
             }
             if (r.terrainPipeline.weightmapIntegrity.invalidPixels !== 0) throw new Error("Weightmap sum!=255!");
             const ue5 = JSON.parse(fs.readFileSync("public/processed/ue5_ready/ue5_creature_manifest.json", "utf8"));
-            if (!ue5.dataAssets || ue5.dataAssets.length !== 3) throw new Error("UE5 manifest missing 3 creatures!");
+            if (!ue5.rows || ue5.rows.length !== 3) throw new Error("UE5 manifest missing 3 creatures!");
             const html = fs.readFileSync("dist/index.html", "utf8");
             if (!html.includes("262,144") || !html.includes("socketSymmetryPass") || !html.includes("vatSwarm60FpsPass")) {
               throw new Error("Static SSG telemetry missing!");

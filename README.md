@@ -17,7 +17,7 @@
 | --- | --- | --- | --- | --- |
 | `socketSymmetryPass` | Phase 1.1 | 코어 75% 반사 대칭 정렬(장축=전방축 일치) & `ARCH_02` 좌우 다리 소켓 `Z` 편차 ≤ 체고 `2.0%` | 박물관 표본 핀 자동 제거 · 3종 장축=`+Y` 일치 · 소켓 편차 `0.000%` / `0.927%` | **PASS** |
 | `cubeSphereSeamPass` | Phase 1.2 | 해양성 수분 공급 보정 & 6면 `Cube-Sphere` 12개 청크 경계 고도차=`0m`, 법선 오차 `< 0.5°` | 해안 급경사 산림 우세도 `99.6%` · 780쌍 경계 `dH = 0.0 m`, `dAngle = 0.000001°` | **PASS** |
-| `ue5ExportReady` | Phase 1.3 | `--target threejs \| ue5 \| both` 듀얼 익스포트 (`+X` Forward, `+Z` Up, cm 매니페스트) | `SK_CR_08/14/02_UE5.glb` 3종 + `DA_CreatureSpec` JSON 동시 생성 | **PASS** |
+| `ue5ExportReady` | Phase 1.3 | `--target threejs \| ue5 \| both` 듀얼 익스포트 (`+X` Forward, `+Z` Up, cm 매니페스트) | `SK_CR_08/14/02_*.glb` 3종 + `DA_CreatureSpec` JSON 동시 생성 | **PASS** |
 | `footIkSlipPass` | Phase 2.1~2.2 | 키프레임 0개 무골격 파동(`ARCH_01`) + 6족 삼각 보행 곡면(`1.5cm` 줄기·`90°` 벽·`180°` 천장) Analytic 2관절 Raycast Foot-IK (`Slip < 0.01`) | `0 Bone / 0ms CPU` 파동 셰이더 · `0°~180°` 접착 `footSlipRatio = 0.000000` | **PASS** |
 | `surfaceTensionPass` | Phase 2.3 | `4.5mm` 석순 낙수 + `N6(0.2mm)` 방해석(`CaCO3`) 결정 격자 + 탄성 반발(`e=0.65`) vs `Shift` 가속 관통 | 탄성 반발 `e = 0.6500` (`We=0.45`) / `Shift` 다이빙 관통(`We=130.02`, `IOR=1.333`) | **PASS** |
 | `fsmSymbiosisPass` | Phase 3 | `INT_01` 진딧물 5(`0.4mm` 감로) + 방어 개미 2(`≤4cm` 요격) + 포식자 1 + `[E]` 수지 개통 안정화 | 차단 중 포식자 접근 → `[E]` 개통 즉시 `≤4.0cm` 돌진 요격·격퇴 및 감로 수확 안정화 | **PASS** |

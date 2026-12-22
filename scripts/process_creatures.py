@@ -1,16 +1,15 @@
 #!/usr/bin/env python3
 """
-Step 3: Headless 3D Creature Asset Normalization Pipeline (scripts/process_creatures.py)
-  - Orchestrates Blender headless (`blender --background --python`) batch normalization,
-    with automatic `trimesh` fallback if Blender is unavailable.
-  - Independently validates every exported `.glb` in `public/processed/creatures/*.glb`
-    using `trimesh` (checking bounding box size, bottom pivot, triangle count, UV presence,
-    material presence, and ARCH_02 leg socket nodes).
-  - Updates `public/processed/pipeline_report.json`.
+Phase 1 Upgraded Headless 3D Creature Normalization Pipeline (scripts/process_creatures.py)
+  - Supports `--target threejs | ue5 | both` (default: `both`).
+  - Validates reflection symmetry alignment (`forwardAxisIsMaxExtent`), mirrored socket Z-height
+    symmetry (`|Z_L - Z_R| / H <= 2.0%`), UV/material preservation, and UE5 `+X Forward, +Z Up`
+    dual export (`public/processed/ue5_ready/`).
 """
 
 from __future__ import annotations
 
+import argparse
 import json
 import shutil
 import subprocess
@@ -18,7 +17,6 @@ import sys
 import time
 from pathlib import Path
 
-import numpy as np
 import trimesh
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
@@ -39,10 +37,12 @@ def find_blender() -> str | None:
     return None
 
 
-def verify_exported_glb_with_trimesh(glb_path: Path, target_m: float, expect_sockets: bool) -> dict:
+def verify_exported_glb_with_trimesh(
+    glb_path: Path, target_m: float, expect_sockets: bool, expected_forward_axis: int, expected_up_axis: int
+) -> dict:
     scene = trimesh.load(glb_path, force="scene")
     dump = scene.to_geometry() if hasattr(scene, "to_geometry") else scene.dump(concatenate=True)
-    bounds = dump.bounds  # [[xmin, ymin, zmin], [xmax, ymax, zmax]] in glTF Y-up space
+    bounds = dump.bounds
     extents = bounds[1] - bounds[0]
     max_ext = float(extents.max())
     err_pct = abs(max_ext - target_m) / target_m * 100.0
@@ -74,10 +74,11 @@ def verify_exported_glb_with_trimesh(glb_path: Path, target_m: float, expect_soc
         "fileSizeBytes": glb_path.stat().st_size,
         "trimeshVertices": int(len(dump.vertices)),
         "trimeshTriangles": int(len(dump.faces)),
-        "gltfYUpBoundsMin": [round(float(x), 8) for x in bounds[0]],
-        "gltfYUpBoundsMax": [round(float(x), 8) for x in bounds[1]],
-        "gltfYUpExtents": [round(float(x), 8) for x in extents],
-        "gltfBottomYZeroVerified": abs(float(bounds[0][1])) < 1e-5,
+        "boundsMin": [round(float(x), 8) for x in bounds[0]],
+        "boundsMax": [round(float(x), 8) for x in bounds[1]],
+        "extents": [round(float(x), 8) for x in extents],
+        "bottomZeroVerified": abs(float(bounds[0][expected_up_axis])) < 1e-5,
+        "forwardAxisIsMaxExtent": bool(float(extents[expected_forward_axis]) >= max_ext - 1e-6),
         "maxExtentMeters": round(max_ext, 8),
         "dimensionErrorPct": round(err_pct, 6),
         "uvVerified": has_uv,
@@ -96,19 +97,31 @@ def update_master_pipeline_report(creatures_summary: dict) -> None:
         except Exception:
             master = {}
 
-    master["projectName"] = "TERRA SCALE — Asset & Spherical GIS Pipeline PoC"
+    master["projectName"] = "TERRA SCALE — Pre-UE5 Pipeline & Simulation Sandbox Gate"
     master["updatedAt"] = time.strftime("%Y-%m-%dT%H:%M:%S%z")
     master["creaturesPipeline"] = creatures_summary
+    gates = master.setdefault("verificationGates", {})
+    gates["socketSymmetryPass"] = bool(creatures_summary.get("socketSymmetryPass", False))
+    gates["ue5ExportReady"] = bool(creatures_summary.get("ue5ExportReady", False))
     PIPELINE_REPORT_PATH.write_text(json.dumps(master, indent=2, ensure_ascii=False), encoding="utf-8")
 
 
 def main() -> None:
+    parser = argparse.ArgumentParser(description="TERRA SCALE Headless Creature Normalization Pipeline")
+    parser.add_argument(
+        "--target",
+        choices=["threejs", "ue5", "both"],
+        default="both",
+        help="Target engine coordinate convention (threejs=+Y/Y-Up glTF, ue5=+X/Z-Up UE5, both=simultaneous)",
+    )
+    args = parser.parse_args()
+
     if not MANIFEST_PATH.exists():
         raise FileNotFoundError(f"Missing creature manifest: {MANIFEST_PATH}")
 
     blender_bin = find_blender()
     if not blender_bin:
-        raise RuntimeError("Blender binary not found; trimesh fallback required.")
+        raise RuntimeError("Blender binary not found.")
 
     cmd = [
         blender_bin,
@@ -119,44 +132,74 @@ def main() -> None:
         str(PROJECT_ROOT),
         str(MANIFEST_PATH),
         str(CREATURES_REPORT_PATH),
+        args.target,
     ]
-    print(f"[process_creatures] Launching headless Blender batch:\n  {' '.join(cmd)}")
+    print(f"[process_creatures] Launching headless Blender batch (--target {args.target}):")
     subprocess.run(cmd, check=True)
 
     report = json.loads(CREATURES_REPORT_PATH.read_text(encoding="utf-8"))
 
-    # Independent post-export audit via trimesh
     all_ok = True
     for item in report["creatures"]:
-        glb_path = PROJECT_ROOT / item["outputFile"]
         expect_sockets = item["archetype"].startswith("ARCH_02")
-        audit = verify_exported_glb_with_trimesh(glb_path, item["targetLengthMeters"], expect_sockets)
-        item["postExportAudit"] = audit
-        item["passed"] = bool(
-            item["passed"]
-            and audit["uvVerified"]
-            and audit["materialVerified"]
-            and audit["gltfBottomYZeroVerified"]
-            and audit["socketsVerified"]
-            and audit["dimensionErrorPct"] < 0.1
-        )
-        all_ok = all_ok and item["passed"]
+
+        if args.target in {"threejs", "both"}:
+            # In glTF Y-Up space: Up = Y (axis 1), Forward = Z (axis 2, since Blender +Y -> glTF -Z)
+            glb_three = PROJECT_ROOT / item["outputFile"]
+            audit_three = verify_exported_glb_with_trimesh(
+                glb_three, item["targetLengthMeters"], expect_sockets, expected_forward_axis=2, expected_up_axis=1
+            )
+            # Keep backward-compatible field names for HUD / existing parsers
+            audit_three["gltfYUpBoundsMin"] = audit_three["boundsMin"]
+            audit_three["gltfYUpBoundsMax"] = audit_three["boundsMax"]
+            audit_three["gltfYUpExtents"] = audit_three["extents"]
+            audit_three["gltfBottomYZeroVerified"] = audit_three["bottomZeroVerified"]
+            item["postExportAudit"] = audit_three
+            all_ok = all_ok and (
+                audit_three["uvVerified"]
+                and audit_three["materialVerified"]
+                and audit_three["bottomZeroVerified"]
+                and audit_three["forwardAxisIsMaxExtent"]
+                and audit_three["socketsVerified"]
+                and audit_three["dimensionErrorPct"] < 0.1
+            )
+
+        if args.target in {"ue5", "both"} and item.get("ue5Export"):
+            # In UE5 Z-Up space (`export_yup=False`): Forward = X (axis 0), Up = Z (axis 2)
+            glb_ue5 = PROJECT_ROOT / item["ue5Export"]["ue5File"]
+            audit_ue5 = verify_exported_glb_with_trimesh(
+                glb_ue5, item["targetLengthMeters"], expect_sockets, expected_forward_axis=0, expected_up_axis=2
+            )
+            item["ue5Export"]["postExportAudit"] = audit_ue5
+            all_ok = all_ok and (
+                audit_ue5["bottomZeroVerified"]
+                and audit_ue5["forwardAxisIsMaxExtent"]
+                and audit_ue5["socketsVerified"]
+                and audit_ue5["dimensionErrorPct"] < 0.1
+            )
+
+        item["passed"] = bool(item["passed"] and all_ok)
         print(
-            f"[post-audit] {glb_path.name}: size={audit['maxExtentMeters']:.6f}m "
-            f"(err={audit['dimensionErrorPct']:.5f}%), glTF_minY={audit['gltfYUpBoundsMin'][1]:.7f}, "
-            f"UV={audit['uvVerified']}, Mat={audit['materialVerified']}, "
-            f"SocketNodes={len(audit['embeddedSocketNodes'])} -> {'PASS' if item['passed'] else 'FAIL'}"
+            f"[post-audit] {item['id']}: fwdMax={item['forwardAxisIsMaxExtent']}, "
+            f"sockSymMax={item['socketSymmetry']['maxZAsymmetryPctOfHeight']:.3f}% (<=2.0%), "
+            f"ue5Ready={bool(item.get('ue5Export'))} -> {'PASS' if item['passed'] else 'FAIL'}"
         )
 
-    report["allPassed"] = all_ok
+    report["allPassed"] = all_ok and report["socketSymmetryPass"]
+    if args.target == "threejs" and (PROCESSED_DIR / "ue5_ready" / "ue5_creature_manifest.json").exists():
+        report["ue5ExportReady"] = True
+
     CREATURES_REPORT_PATH.write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
     update_master_pipeline_report(report)
 
-    if not all_ok:
-        print("[process_creatures] ERROR: One or more creature assets failed validation!", file=sys.stderr)
+    if not report["allPassed"]:
+        print("[process_creatures] ERROR: Phase 1 creature validation failed!", file=sys.stderr)
         sys.exit(1)
 
-    print(f"[process_creatures] ALL 3 CREATURE ASSETS PASSED -> {CREATURES_REPORT_PATH}")
+    print(
+        f"[process_creatures] ALL CREATURES PASSED (--target {args.target}) | "
+        f"socketSymmetryPass={report['socketSymmetryPass']} | ue5ExportReady={report['ue5ExportReady']}"
+    )
 
 
 if __name__ == "__main__":

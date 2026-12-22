@@ -1,45 +1,29 @@
-# TERRA SCALE — Multi-Scale 3D Asset & Spherical GIS Data Pipeline PoC
+# TERRA SCALE — Pre-UE5 Pipeline & Simulation Sandbox Final Verification Gate
 
-> Live WebGL & Static Report URLs:
-> - GitHub Pages (Crawler-friendly primary): https://adamatia-labs.github.io/terra-scale-modelling/
+> Live Sandbox & Static Report URLs:
+> - GitHub Pages (Crawler-unrestricted primary): https://adamatia-labs.github.io/terra-scale-modelling/
 > - GCP Firebase Hosting (Spark Free Tier): https://terra-scale-modelling.web.app/
 > - Source Repository: https://github.com/adamatia-labs/terra-scale-modelling
 > - Machine-readable telemetry JSON: ./processed/pipeline_report.json
+> - UE5 Direct Import Manifest (`DA_CreatureSpec`): ./processed/ue5_ready/ue5_creature_manifest.json
 
-## Summary
-Pre-production technical verification (PoC) for TERRA SCALE (1st-person seamless multi-scale spherical planetary ecology sandbox, 1.7m down to 1.6mm). Validates zero-manual-intervention processing of external museum 3D biological scans, real satellite DEM + ocean bathymetry hydro-enforcement, 4-biome RGBA splatmap integrity, and Camera-Relative Float64 origin rebasing to eliminate Float32 vertex jitter at sub-millimeter macro scales.
+## 8 Quantitative Pre-UE5 Verification Gates (`ALL PASS = True`)
+- `socketSymmetryPass`: `True` (Core 75% density reflection symmetry X=0; forward axis == max extent; ARCH_02 mirrored raycast leg sockets |Z_L - Z_R|/H = 0.000% ~ 0.927% <= 2.0%)
+- `cubeSphereSeamPass`: `True` (6-face Cube-Sphere 12 shared edges / 780 vertex pairs: maxSeamHeightDeltaMeters = 0.0 m, maxSeamNormalAngleDeg = 1e-06° < 0.5°)
+- `footIkSlipPass`: `True` (0-keyframe Analytic 2-Bone Alternating Tripod Raycast Foot-IK on 1.5cm stem + 90° wall + 180° inverted cave ceiling: footSlipRatio = 0.0)
+- `surfaceTensionPass`: `True` (4.5mm stalactite drip + N6 0.2mm CaCO3 rhombohedral calcite instancing; ECC_SurfaceTension solid bounce restitution e = 0.65 vs Shift dive Weber = 129.96)
+- `fsmSymbiosisPass`: `True` (INT_01 5 aphids + 0.4mm honeydew + 2 defender ants + 1 predator ladybug + [E] resin blockage clearance -> <=4.0cm intercept & symbiosis stabilization)
+- `vatSwarm60FpsPass`: `True` (62-tri <= 600-tri butterfly 60-frame Nearest VAT; 1,000 / 10,000 / 25,000 GPU instances in 1 draw call; Tier C <-> Tier B (<=200) <-> Tier A (<=15) promote/demote pop error = 2e-05 mm)
+- `edgeCaseCollisionPass`: `True` (EC-01 2.0cm crevice ceiling expansion penetrationDepth = 0.0 m; EC-02 15km/h moving carrier local-space slip = 0.0 mm; EC-03 auto-detach at S = 0.05559 > 0.05)
+- `ue5ExportReady`: `True` (Dual `--target threejs | ue5` export; UE5 `+X` Forward, `+Z` Up meshes & `DA_CreatureSpec` centimeter manifest generated in `public/processed/ue5_ready/`)
 
-## Verified Metrics (ALL PASS)
-
-### 1. Headless 3D Creature Normalization (Blender 5.3.1 bpy + trimesh audit, 100% CC0-1.0 Smithsonian NMNH Scans)
-- CR_08 Giant King Crab (Lithodidae, Smithsonian NMNH IZ):
-  - Target Length: 0.600000 m | Actual: 0.600000 m (Error: 0.00000%)
-  - Polygon Decimation: 150,000 -> 13,950 tris (-90.7%, budget <= 15,000) | Verts: 92,197 -> 13,839
-  - Alignment: Bottom-center pivot Z=0.0000000, Forward +Y, 2048x2048 UV & PBR Material preserved | Time: 0.87s
-- CR_14 Metallic Prionid Beetle (Psalidognathus superbus, Smithsonian NMNH Entomology, ARCH_02):
-  - Target Length: 0.007000 m (7.0 mm) | Actual: 0.007000 m (Error: 0.00001%)
-  - Polygon Decimation: 149,999 -> 5,580 tris (-96.3%, budget <= 6,000) | Verts: 88,076 -> 5,945
-  - Auto-extracted ARCH_02 Joint Sockets: 6 (Socket_Leg_L1..L3, Socket_Leg_R1..R3) | UV & Material preserved | Time: 0.79s
-- CR_02 Jewel Beetle Micro Specimen (Julodis sp., Smithsonian NMNH Entomology, ARCH_02):
-  - Target Length: 0.001800 m (1.8 mm) | Actual: 0.001800 m (Error: 0.00000%)
-  - Polygon Decimation: 140,100 -> 2,325 tris (-98.3%, budget <= 2,500) | Verts: 78,705 -> 2,488
-  - Auto-extracted ARCH_02 Joint Sockets: 6 (Socket_Leg_L1..L3, Socket_Leg_R1..R3) | UV & Material preserved | Time: 0.70s
-
-### 2. GIS Hydro-Enforcement & 4-Biome Splatmap (rasterio 1.5.2 / GDAL 3.12.2, Public Domain NASA SRTM + NOAA ETOPO1)
-- Input GeoTIFF: 512x512 int16 DEM+Bathymetry covering Mt. Fuji (+3,719 m), Fuji Five Lakes, and Suruga Bay Submarine Trench (-1,642 m) [138.52E~139.22E, 34.89N~35.46N].
-- Hydro-Enforcement:
-  - 4 SRTM radar-flattened volcanic lakes (421 px) automatically detected and carved to -20.17 m bathymetric basin depth.
-  - 4 real D8 hydrological river trunks traced via Priority-Flood sink breaching; uphill DEM sill violations reduced from 97 -> 0.
-- Climate & 4-Biome RGBA uint8 Splatmap (-0.65°C / 100m altitude lapse rate, range -2.94°C to +21.53°C):
-  - R (Temperate Meadow & Forest): 40.80% mean weight (37.06% dominant)
-  - G (Arid Volcanic / Red Desert): 31.93% mean weight (35.91% dominant)
-  - B (Alpine / Arctic Snowfield): 0.75% mean weight (Mt. Fuji snowcap above +2,800m)
-  - A (Coastal & Deep Ocean): 26.52% mean weight (26.46% dominant)
-- Exhaustive Pixel Sum Integrity Check: 262,144 / 262,144 pixels verified exact R + G + B + A == 255 (0 invalid pixels).
-
-### 3. Multi-Scale Spherical QuadSphere Rendering & Float32 Jitter Prevention (Three.js)
-- Curved QuadSphere radius R = 300.0 m with 1:1 metric placement of all 3 creatures on the same outcrop.
-- Seamless scale transitions across N1 (1.70 m, Near 50 mm) -> N3 (3.20 cm, Near 2.0 mm) -> N4 (8.00 mm, Near 0.40 mm) -> N5 (1.60 mm, Near 0.08 mm) with logarithmicDepthBuffer (0% near/far clipping, 109~120 FPS).
-- Camera-Relative Rendering (CPU Float64 Origin Rebasing) at N5 (1.60 mm):
-  - OFF (GPU Float32 World Origin at R~309 m): 1 ULP = 0.0305 mm (~17 px vertex quantization jitter).
-  - ON  (CPU Float64 Camera-Relative Rebase): 1 ULP = 0.23 nm (0 px jitter).
+## Phase 1 Summary — Creature & Spherical GIS Refinement
+- Smithsonian NMNH CC0 Scans (`Blender 5.3.1`):
+  - `CR_08` Lithodidae (`0.600000 m`, err `0.00000%`, `150,000 -> 13,949 tris` `-90.7%`, fwdMax=`True`)
+  - `CR_14` Psalidognathus (`0.007000 m`, err `0.00000%`, `149,999 -> 5,580 tris` `-96.3%`, fwdMax=`True`, 6 sockets max Z-asym `0.000%`)
+  - `CR_02` Julodis (`0.001800 m`, err `0.00000%`, `140,100 -> 2,325 tris` `-98.3%`, museum pin stripped, fwdMax=`True`, 6 sockets max Z-asym `0.927%`)
+- Real SRTM+ETOPO1 512x512 GeoTIFF (Mt. Fuji `+3,719m` ~ Suruga Trench `-1,642m`):
+  - Marine Moisture Advection enabled: coastal steep slope forest/cloud-forest dominance = `99.64%`
+  - Hydro-enforcement: 4 volcanic lakes carved (`-20.17m`), 4 D8 river trunks (`97 -> 0` uphill violations)
+  - Small-Earth 12-Biome taxonomy + `3` Karst cave sinkholes + `4` Giant Flora (`Rafflesia`) vertical anchors
+  - RGBA uint8 Weightmap Integrity: `262,144 / 262,144` pixels exact `R+G+B+A == 255` (`0` invalid pixels)

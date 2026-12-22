@@ -1,0 +1,139 @@
+{
+  "dataAssetTarget": "DA_CreatureSpec",
+  "engineVersion": "Unreal Engine 5.4+",
+  "coordinateSystem": "+X Forward, +Y Right, +Z Up (Centimeters)",
+  "generatedAt": "2026-12-22T15:03:08+0900",
+  "rows": [
+    {
+      "rowName": "CR_08",
+      "assetSlug": "macro_butterfly_or_fox",
+      "commonNameKR": "왕게과 거대 갑각류 실스캔 (Lithodidae)",
+      "scientificName": "Lithodidae sp.",
+      "archetype": "ARCH_04_HERO_SCAN",
+      "optimalScaleNotch": 1,
+      "meshPath": "public/processed/ue5_ready/SK_CR_08_macro_butterfly_or_fox.glb",
+      "coordinateConvention": "UE5_LH_X_FORWARD_Z_UP",
+      "unitSystem": "centimeters (1m = 100cm)",
+      "realLengthMeters": 0.6,
+      "realLengthCentimeters": 60.0,
+      "bboxExtentsCentimeters": [
+        60.0,
+        54.01672,
+        30.25663
+      ],
+      "forwardXIsMaxExtent": true,
+      "pivotBottomZZeroVerified": true,
+      "triangleCountLOD0": 13949,
+      "modularRigSocketsCentimeters": {},
+      "masterMaterialPreset": "MM_Bio_CarapacePBR"
+    },
+    {
+      "rowName": "CR_14",
+      "assetSlug": "meso_ladybug",
+      "commonNameKR": "금속 딱정벌레 실스캔 (Psalidognathus)",
+      "scientificName": "Psalidognathus superbus",
+      "archetype": "ARCH_02_EXOSKELETON",
+      "optimalScaleNotch": 4,
+      "meshPath": "public/processed/ue5_ready/SK_CR_14_meso_ladybug.glb",
+      "coordinateConvention": "UE5_LH_X_FORWARD_Z_UP",
+      "unitSystem": "centimeters (1m = 100cm)",
+      "realLengthMeters": 0.007,
+      "realLengthCentimeters": 0.7,
+      "bboxExtentsCentimeters": [
+        0.7,
+        0.35018,
+        0.32866
+      ],
+      "forwardXIsMaxExtent": true,
+      "pivotBottomZZeroVerified": true,
+      "triangleCountLOD0": 5580,
+      "modularRigSocketsCentimeters": {
+        "Socket_Leg_L1": [
+          0.15764,
+          -0.12608,
+          0.09922
+        ],
+        "Socket_Leg_R1": [
+          0.15764,
+          0.1342,
+          0.09922
+        ],
+        "Socket_Leg_L2": [
+          -0.01378,
+          -0.12714,
+          0.10928
+        ],
+        "Socket_Leg_R2": [
+          -0.01378,
+          0.14323,
+          0.10928
+        ],
+        "Socket_Leg_L3": [
+          -0.14853,
+          -0.08768,
+          0.10486
+        ],
+        "Socket_Leg_R3": [
+          -0.14853,
+          0.08886,
+          0.10486
+        ]
+      },
+      "masterMaterialPreset": "MM_Bio_IridescentChitin"
+    },
+    {
+      "rowName": "CR_02",
+      "assetSlug": "micro_aphid",
+      "commonNameKR": "비단벌레 미시 표본 실스캔 (Julodis)",
+      "scientificName": "Julodis sp. (Buprestidae)",
+      "archetype": "ARCH_02_EXOSKELETON",
+      "optimalScaleNotch": 5,
+      "meshPath": "public/processed/ue5_ready/SK_CR_02_micro_aphid.glb",
+      "coordinateConvention": "UE5_LH_X_FORWARD_Z_UP",
+      "unitSystem": "centimeters (1m = 100cm)",
+      "realLengthMeters": 0.0018,
+      "realLengthCentimeters": 0.18,
+      "bboxExtentsCentimeters": [
+        0.18,
+        0.08365,
+        0.1221
+      ],
+      "forwardXIsMaxExtent": true,
+      "pivotBottomZZeroVerified": true,
+      "triangleCountLOD0": 2325,
+      "modularRigSocketsCentimeters": {
+        "Socket_Leg_L1": [
+          0.03849,
+          -0.01621,
+          0.05947
+        ],
+        "Socket_Leg_R1": [
+          0.03849,
+          0.00516,
+          0.05947
+        ],
+        "Socket_Leg_L2": [
+          0.00858,
+          -0.01624,
+          0.05286
+        ],
+        "Socket_Leg_R2": [
+          0.00858,
+          0.00812,
+          0.05286
+        ],
+        "Socket_Leg_L3": [
+          -0.03524,
+          -0.01294,
+          0.05372
+        ],
+        "Socket_Leg_R3": [
+          -0.03485,
+          0.01266,
+          0.05486
+        ]
+      },
+      "masterMaterialPreset": "MM_Bio_IridescentChitin"
+    }
+  ]
+}

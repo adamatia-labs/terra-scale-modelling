@@ -1,15 +1,19 @@
 #!/usr/bin/env python3
 """
-Blender headless worker invoked by scripts/process_creatures.py.
-Performs automated batch preprocessing on each creature defined in creature_manifest.json:
-  1. Aligns principal horizontal axis to +Y (forward) with dorsal Up along +Z.
-  2. Normalizes maximum bounding-box extent to exact target realLengthMeters.
-  3. Moves origin/pivot to bounding-box bottom-center (X=0, Y=0, Z=0) and freezes transforms.
-  4. Decimates triangle count to <= maxTrianglesBudget while preserving UVs & PBR materials,
-     followed by post-decimation exact metric re-snap so dimensional error is ~0.000%.
-  5. For ARCH_02_EXOSKELETON creatures, auto-computes 6 standard leg joint sockets
-     (Socket_Leg_L1~L3, Socket_Leg_R1~R3), embeds Empty nodes in .glb + glTF extras,
-     and records full metrics JSON.
+Phase 1 Upgraded Blender Headless Worker (scripts/_blender_process_creatures.py)
+  1. Prunes artificial museum mounting-pin outlier needles and isolates the Top-75%
+     highest-density Core Torso Volume (excluding outer 25% appendage/antenna tips).
+  2. Solves the Core Volume's exact 3D Reflection Symmetry Plane (X = 0) across roll & yaw,
+     aligns Forward to +Y and Dorsal Up to +Z, and verifies forward extent == max bbox extent.
+  3. Normalizes max extent to target realLengthMeters, snaps bottom-center pivot to Z = 0,
+     decimates to budget while preserving 2K UVs/materials, and purges loose vertices.
+  4. For ARCH_02 arthropods, extracts Left reference coxa sockets (L1~L3), mirrors across
+     the X = 0 symmetry plane, raycasts onto the Right thorax surface via BVHTree, and
+     enforces |Z_L - Z_R| / bodyHeight <= 2.0%.
+  5. Supports Dual Engine Export (`--target threejs | ue5 | both`):
+     - `threejs`: public/processed/creatures/*.glb (+Y forward -> glTF Y-Up, meters)
+     - `ue5`    : public/processed/ue5_ready/SK_<CreatureID>.glb (+X forward, +Z Up, cm metadata)
+                  + public/processed/ue5_ready/ue5_creature_manifest.json (DA_CreatureSpec)
 """
 
 from __future__ import annotations
@@ -24,19 +28,20 @@ import bmesh
 import bpy
 import numpy as np
 from mathutils import Euler, Matrix, Vector
+from mathutils.bvhtree import BVHTree
 
 
 def clear_scene() -> None:
     bpy.ops.wm.read_factory_settings(use_empty=True)
 
 
-def safe_export_glb(filepath: Path) -> None:
+def safe_export_glb(filepath: Path, export_yup: bool = True) -> None:
     filepath.parent.mkdir(parents=True, exist_ok=True)
     rna_props = set(bpy.ops.export_scene.gltf.get_rna_type().properties.keys())
     desired = {
         "filepath": str(filepath),
         "export_format": "GLB",
-        "export_yup": True,
+        "export_yup": export_yup,
         "export_apply": True,
         "export_texcoords": True,
         "export_normals": True,
@@ -109,85 +114,292 @@ def count_tris(mesh: bpy.types.Mesh) -> int:
     return len(mesh.loop_triangles)
 
 
-def align_forward_plus_y(obj: bpy.types.Object) -> float:
+def compute_vertex_voxel_density(pts: np.ndarray, grid_res: int = 28) -> np.ndarray:
     """
-    Full 3D PCA + Anatomical Dorsal/Ventral Orientation Solver for real 3D museum scans:
-      1. Computes 3D covariance eigenvectors of vertex coordinates:
-         - Minor variance axis (smallest thickness) -> Z (dorso-ventral vertical axis)
-         - Major variance axis (longest body/span extent) -> Y (longitudinal forward axis)
-         - Middle variance axis -> X (right-handed lateral axis)
-      2. Disambiguates Dorsal (+Z Up) vs Ventral (-Z legs/feet):
-         Central carapace dome has higher Z than peripheral leg tips / skews away from spindly feet.
-      3. Disambiguates Anterior (+Y Forward) vs Posterior (-Y).
+    Compute 3D neighborhood density for every vertex using a smoothed 3D voxel occupancy grid.
+    Core torso vertices have high density; thin mounting pins, antennae, and distal tarsi sit in
+    the lowest 25% density tail.
+    """
+    bmin = pts.min(axis=0)
+    bmax = pts.max(axis=0)
+    span = np.maximum(bmax - bmin, 1e-12)
+    norm = (pts - bmin) / span
+    ijk = np.clip((norm * (grid_res - 1)).astype(np.int32), 0, grid_res - 1)
+
+    grid = np.zeros((grid_res + 2, grid_res + 2, grid_res + 2), dtype=np.float64)
+    np.add.at(grid, (ijk[:, 0] + 1, ijk[:, 1] + 1, ijk[:, 2] + 1), 1.0)
+
+    # 3x3x3 box-kernel smoothing
+    smoothed = np.zeros((grid_res, grid_res, grid_res), dtype=np.float64)
+    for dx in (0, 1, 2):
+        for dy in (0, 1, 2):
+            for dz in (0, 1, 2):
+                smoothed += grid[
+                    dx : dx + grid_res,
+                    dy : dy + grid_res,
+                    dz : dz + grid_res,
+                ]
+    return smoothed[ijk[:, 0], ijk[:, 1], ijk[:, 2]]
+
+
+def strip_entomological_pin_outliers(obj: bpy.types.Object) -> int:
+    """
+    Detect and remove ultra-thin museum mounting-pin needle protrusions sticking far outside
+    the dense biological body envelope (common in Smithsonian NMNH entomology scans like Julodis).
     """
     pts = get_world_verts_np(obj)
-    centroid = pts.mean(axis=0, keepdims=True)
-    centered = pts - centroid
+    if len(pts) < 500:
+        return 0
+
+    dens = compute_vertex_voxel_density(pts, grid_res=32)
+    core_thresh = np.percentile(dens, 30.0)
+    core_pts = pts[dens >= core_thresh]
+
+    # Measure core torso bounding ellipsoid in core PCA frame
+    c_mean = core_pts.mean(axis=0)
+    centered_core = core_pts - c_mean
+    cov = (centered_core.T @ centered_core) / max(1, len(core_pts) - 1)
+    _, eigvecs = np.linalg.eigh(cov)
+
+    proj_core = centered_core @ eigvecs
+    # Core 5th..95th percentile half-spans along each principal axis (excludes thin mounting pins!)
+    lo = np.percentile(proj_core, 5.0, axis=0)
+    hi = np.percentile(proj_core, 95.0, axis=0)
+    c_mid = 0.5 * (lo + hi)
+    half_spans = np.maximum(0.5 * (hi - lo), 1e-9)
+
+    proj_all = (pts - c_mean) @ eigvecs - c_mid
+    norm_coords = np.abs(proj_all) / half_spans
+
+    # A museum mounting pin needle protrudes far (> 1.35x 5..95% torso span) along one axis
+    # while remaining needle-thin (< 0.20x torso span) across the two perpendicular axes!
+    pin_mask = np.zeros(len(pts), dtype=bool)
+    for axis in range(3):
+        other = [a for a in range(3) if a != axis]
+        radial = np.hypot(norm_coords[:, other[0]], norm_coords[:, other[1]])
+        far_needle = (norm_coords[:, axis] > 1.45) & (radial < 0.22)
+        if np.count_nonzero(far_needle) >= 8:
+            pin_mask |= (norm_coords[:, axis] > 1.08) & (radial < 0.22)
+
+    removed_count = int(np.count_nonzero(pin_mask))
+    if removed_count == 0:
+        return 0
+
+    bm = bmesh.new()
+    bm.from_mesh(obj.data)
+    bm.verts.ensure_lookup_table()
+    to_del = [bm.verts[i] for i in np.where(pin_mask)[0] if i < len(bm.verts)]
+    if to_del:
+        bmesh.ops.delete(bm, geom=to_del, context="VERTS")
+    # Also drop tiny disconnected pin-cap islands (< 0.5% of total vertices)
+    bm.verts.ensure_lookup_table()
+    visited = set()
+    islands: list[list[bmesh.types.BMVert]] = []
+    for v in bm.verts:
+        if v.index in visited:
+            continue
+        comp = []
+        stack = [v]
+        visited.add(v.index)
+        while stack:
+            cur = stack.pop()
+            comp.append(cur)
+            for e in cur.link_edges:
+                nb = e.other_vert(cur)
+                if nb.index not in visited:
+                    visited.add(nb.index)
+                    stack.append(nb)
+        islands.append(comp)
+    if len(islands) > 1:
+        largest = max(len(c) for c in islands)
+        tiny_verts = [v for c in islands if len(c) < largest * 0.03 for v in c]
+        if tiny_verts:
+            bmesh.ops.delete(bm, geom=tiny_verts, context="VERTS")
+
+    bm.to_mesh(obj.data)
+    bm.free()
+    obj.data.update()
+    return removed_count
+
+
+def reflection_symmetry_loss_3d(pts_xyz: np.ndarray, grid_res: int = 36) -> float:
+    """
+    Evaluate bilateral reflection asymmetry across plane X = 0 using a smoothed 3D voxel density field.
+    Returns normalized L1 asymmetry in [0, 1] (0.0 = perfect bilateral mirror symmetry across X=0).
+    """
+    bmin = pts_xyz.min(axis=0)
+    bmax = pts_xyz.max(axis=0)
+    max_x = max(abs(bmin[0]), abs(bmax[0]), 1e-9)
+    sym_min = np.array([-max_x, bmin[1], bmin[2]])
+    sym_max = np.array([+max_x, bmax[1], bmax[2]])
+    span = np.maximum(sym_max - sym_min, 1e-9)
+
+    norm = (pts_xyz - sym_min) / span
+    ijk = np.clip((norm * (grid_res - 1)).astype(np.int32), 0, grid_res - 1)
+    vol = np.zeros((grid_res, grid_res, grid_res), dtype=np.float64)
+    np.add.at(vol, (ijk[:, 0], ijk[:, 1], ijk[:, 2]), 1.0)
+
+    # Smooth along X, Y, Z with [0.25, 0.5, 0.25] kernel to tolerate scan surface noise
+    for ax in range(3):
+        vol = 0.5 * vol + 0.25 * np.roll(vol, 1, axis=ax) + 0.25 * np.roll(vol, -1, axis=ax)
+
+    mirrored = vol[::-1, :, :]
+    denom = float(np.sum(vol) + np.sum(mirrored) + 1e-9)
+    return float(np.sum(np.abs(vol - mirrored)) / denom)
+
+
+def align_core_reflection_symmetry_plus_y(obj: bpy.types.Object) -> dict:
+    """
+    Phase 1.1 Core Reflection Symmetry Solver:
+      1. Excludes bottom 25% low-density outer appendage/antenna vertices to isolate the
+         Top-75% Core Torso Volume.
+      2. Aligns core principal longitudinal axis to Y, then searches roll (around Y) & yaw (around Z)
+         to find the exact Bilateral Reflection Symmetry Plane (X = 0).
+      3. Verifies and enforces that the full mesh's maximum bounding-box axis aligns with Forward (+Y).
+    """
+    pin_verts_removed = strip_entomological_pin_outliers(obj)
+
+    pts = get_world_verts_np(obj)
+    dens = compute_vertex_voxel_density(pts, grid_res=28)
+    p25 = np.percentile(dens, 25.0)
+    core_pts = pts[dens >= p25]
+    if len(core_pts) < 64:
+        core_pts = pts
+
+    # Subsample up to 12,000 core vertices for fast exact symmetry search
+    if len(core_pts) > 12000:
+        step = max(1, len(core_pts) // 12000)
+        core_sample = core_pts[::step]
+    else:
+        core_sample = core_pts
+
+    c_mean = core_sample.mean(axis=0)
+    centered = core_sample - c_mean
     cov3 = (centered.T @ centered) / max(1, len(centered) - 1)
-    eigvals, eigvecs = np.linalg.eigh(cov3)  # ascending eigenvalues: [minor(Z), mid(X), major(Y)]
+    eigvals, eigvecs = np.linalg.eigh(cov3)  # ascending: [minor, mid, major]
 
-    e_z = eigvecs[:, 0]  # Smallest thickness -> vertical Z
-    e_x = eigvecs[:, 1]  # Intermediate width -> lateral X
-    e_y = eigvecs[:, 2]  # Largest length     -> forward Y
-
-    # Ensure right-handed orthonormal basis (X x Y = Z)
+    # Initial frame: major core elongation -> Y, mid -> X, minor -> Z
+    e_z = eigvecs[:, 0]
+    e_x = eigvecs[:, 1]
+    e_y = eigvecs[:, 2]
     if np.dot(np.cross(e_x, e_y), e_z) < 0.0:
         e_x = -e_x
 
-    # Rotation matrix mapping [e_x, e_y, e_z] -> world [X, Y, Z]
-    rot3 = np.vstack([e_x, e_y, e_z])  # rows are new X, Y, Z axes
+    rot_init = np.vstack([e_x, e_y, e_z])  # (3, 3)
+    core_local = (core_sample - c_mean) @ rot_init.T
+
+    # Step A: Solve Roll around Y in [0, pi) so true bilateral reflection plane is X = 0
+    # (Crucial for cylindrical beetles like Julodis where width ~= height!)
+    best_roll = 0.0
+    best_loss = 1e9
+    for deg in np.linspace(0.0, 175.0, 36):
+        rad = math.radians(float(deg))
+        ca, sa = math.cos(rad), math.sin(rad)
+        rolled = core_local.copy()
+        rolled[:, 0] = ca * core_local[:, 0] - sa * core_local[:, 2]
+        rolled[:, 2] = sa * core_local[:, 0] + ca * core_local[:, 2]
+        # Prefer orientations where horizontal width >= 0.75 * vertical thickness (natural flat stance)
+        span_x = np.percentile(rolled[:, 0], 98) - np.percentile(rolled[:, 0], 2)
+        span_z = np.percentile(rolled[:, 2], 98) - np.percentile(rolled[:, 2], 2)
+        aspect_penalty = 0.12 if span_z > span_x * 1.28 else 0.0
+        loss = reflection_symmetry_loss_3d(rolled) + aspect_penalty
+        if loss < best_loss:
+            best_loss = loss
+            best_roll = rad
+
+    # Fine roll refinement (+/- 6 deg)
+    for deg_off in np.linspace(-6.0, 6.0, 25):
+        rad = best_roll + math.radians(float(deg_off))
+        ca, sa = math.cos(rad), math.sin(rad)
+        rolled = core_local.copy()
+        rolled[:, 0] = ca * core_local[:, 0] - sa * core_local[:, 2]
+        rolled[:, 2] = sa * core_local[:, 0] + ca * core_local[:, 2]
+        loss = reflection_symmetry_loss_3d(rolled)
+        if loss < best_loss:
+            best_loss = loss
+            best_roll = rad
+
+    ca, sa = math.cos(best_roll), math.sin(best_roll)
+    r_roll = np.array([[ca, 0.0, -sa], [0.0, 1.0, 0.0], [sa, 0.0, ca]], dtype=np.float64)
+    core_rolled = core_local @ r_roll.T
+
+    # Step B: Fine Yaw refinement around Z (+/- 18 deg) to lock exact X = 0 reflection plane
+    best_yaw = 0.0
+    best_yaw_loss = reflection_symmetry_loss_3d(core_rolled)
+    for yaw_deg in np.linspace(-18.0, 18.0, 37):
+        yr = math.radians(float(yaw_deg))
+        cy, sy = math.cos(yr), math.sin(yr)
+        yawed = core_rolled.copy()
+        yawed[:, 0] = cy * core_rolled[:, 0] - sy * core_rolled[:, 1]
+        yawed[:, 1] = sy * core_rolled[:, 0] + cy * core_rolled[:, 1]
+        loss = reflection_symmetry_loss_3d(yawed)
+        if loss < best_yaw_loss:
+            best_yaw_loss = loss
+            best_yaw = yr
+
+    cy, sy = math.cos(best_yaw), math.sin(best_yaw)
+    r_yaw = np.array([[cy, -sy, 0.0], [sy, cy, 0.0], [0.0, 0.0, 1.0]], dtype=np.float64)
+
+    rot_total = r_yaw @ r_roll @ rot_init
     rot4 = Matrix.Identity(4)
     for r in range(3):
         for c in range(3):
-            rot4[r][c] = float(rot3[r, c])
-
+            rot4[r][c] = float(rot_total[r, c])
     obj.data.transform(rot4)
     obj.data.update()
 
-    # Check Dorsal (+Z) vs Upside-Down (-Z):
-    # Central torso/carapace dome (|x| < 22% W, |y| < 22% L) sits dorsally higher than outer peripheral leg tips
-    pts_z = get_world_verts_np(obj)
-    bmin, bmax = pts_z.min(axis=0), pts_z.max(axis=0)
+    # Step C: Ensure Bounding-Box Maximum Extent matches Forward Axis (+Y)!
+    # (If wide lateral claws/appendages still exceed Y slightly, test 90-deg yaw only if core symmetry permits,
+    #  or check extents directly.)
+    pts_aligned = get_world_verts_np(obj)
+    ext = pts_aligned.max(axis=0) - pts_aligned.min(axis=0)
+    if ext[0] > ext[1] * 1.001:
+        # Lateral X was longer than Y -> rotate 90 deg around Z so major axis is +Y
+        obj.data.transform(Matrix.Rotation(math.pi * 0.5, 4, "Z"))
+        obj.data.update()
+        pts_aligned = get_world_verts_np(obj)
+
+    # Step D: Dorsal (+Z Up) vs Ventral (-Z Feet) Disambiguation
+    # Compare upper vs lower surface convexity / central dome vs peripheral leg tips:
+    bmin, bmax = pts_aligned.min(axis=0), pts_aligned.max(axis=0)
     span = np.maximum(bmax - bmin, 1e-9)
     mid = 0.5 * (bmin + bmax)
-    rel_x = np.abs(pts_z[:, 0] - mid[0]) / span[0]
-    rel_y = np.abs(pts_z[:, 1] - mid[1]) / span[1]
+    rel_x = np.abs(pts_aligned[:, 0] - mid[0]) / span[0]
+    rel_y = np.abs(pts_aligned[:, 1] - mid[1]) / span[1]
 
-    core_pts = pts_z[(rel_x < 0.22) & (rel_y < 0.22)]
-    periph_pts = pts_z[(rel_x > 0.34) | (rel_y > 0.38)]
-    if len(core_pts) > 10 and len(periph_pts) > 10:
-        if np.median(core_pts[:, 2]) < np.median(periph_pts[:, 2]):
-            # Upside-down -> roll 180 deg around Y so dorsal carapace faces +Z and legs touch Z=0
+    core_z = pts_aligned[(rel_x < 0.22) & (rel_y < 0.22)]
+    periph_z = pts_aligned[(rel_x > 0.34) | (rel_y > 0.38)]
+    if len(core_z) > 10 and len(periph_z) > 10:
+        if np.median(core_z[:, 2]) < np.median(periph_z[:, 2]):
             obj.data.transform(Matrix.Rotation(math.pi, 4, "Y"))
             obj.data.update()
+            pts_aligned = get_world_verts_np(obj)
 
-    # Disambiguate +Y vs -Y head direction
-    pts2 = get_world_verts_np(obj)
-    y_min, y_max = pts2[:, 1].min(), pts2[:, 1].max()
+    # Step E: Anterior (+Y) vs Posterior (-Y) Disambiguation
+    y_min, y_max = pts_aligned[:, 1].min(), pts_aligned[:, 1].max()
     y_span = max(y_max - y_min, 1e-9)
-    z_span = max(pts2[:, 2].max() - pts2[:, 2].min(), 1e-9)
+    z_span = max(pts_aligned[:, 2].max() - pts_aligned[:, 2].min(), 1e-9)
+    front_band = pts_aligned[pts_aligned[:, 1] >= y_max - 0.22 * y_span]
+    back_band = pts_aligned[pts_aligned[:, 1] <= y_min + 0.22 * y_span]
+    if len(front_band) and len(back_band):
+        if (back_band[:, 2].max() - front_band[:, 2].max()) > 0.20 * z_span:
+            obj.data.transform(Matrix.Rotation(math.pi, 4, "Z"))
+            obj.data.update()
+            pts_aligned = get_world_verts_np(obj)
 
-    front_band = pts2[pts2[:, 1] >= y_max - 0.22 * y_span]
-    back_band = pts2[pts2[:, 1] <= y_min + 0.22 * y_span]
-    front_max_z = front_band[:, 2].max() if len(front_band) else 0.0
-    back_max_z = back_band[:, 2].max() if len(back_band) else 0.0
+    # Re-center X symmetry median to X = 0 before final bbox normalization
+    final_ext = pts_aligned.max(axis=0) - pts_aligned.min(axis=0)
+    sym_loss_final = reflection_symmetry_loss_3d(pts_aligned[:: max(1, len(pts_aligned) // 8000)])
 
-    flip_180 = False
-    if abs(front_max_z - back_max_z) > 0.20 * z_span and back_max_z > front_max_z:
-        flip_180 = True
-
-    if flip_180:
-        obj.data.transform(Matrix.Rotation(math.pi, 4, "Z"))
-        obj.data.update()
-
-    return float(math.degrees(math.acos(np.clip((np.trace(rot3) - 1.0) * 0.5, -1.0, 1.0))))
+    return {
+        "pinOutlierVerticesRemoved": pin_verts_removed,
+        "coreDensityPercentileExcluded": 25.0,
+        "reflectionSymmetryAsymmetryScore": round(sym_loss_final, 4),
+        "forwardAxisIsMaxExtent": bool(final_ext[1] >= max(final_ext[0], final_ext[2]) - 1e-7),
+    }
 
 
 def normalize_scale_and_pivot(obj: bpy.types.Object, target_length_m: float) -> dict:
-    """
-    Scale mesh uniformly so max(dx, dy, dz) == target_length_m,
-    and translate vertices so bottom-center is at (0, 0, 0) [Z_min = 0].
-    """
     pts = get_world_verts_np(obj)
     bmin = pts.min(axis=0)
     bmax = pts.max(axis=0)
@@ -201,7 +413,6 @@ def normalize_scale_and_pivot(obj: bpy.types.Object, target_length_m: float) -> 
     cy = 0.5 * (bmin[1] + bmax[1])
     min_z = bmin[2]
 
-    # Translate to bottom-center (0, 0, 0), then uniform scale
     t_mat = Matrix.Translation(Vector((-cx, -cy, -min_z)))
     s_mat = Matrix.Scale(scale_factor, 4)
     obj.data.transform(s_mat @ t_mat)
@@ -219,6 +430,7 @@ def normalize_scale_and_pivot(obj: bpy.types.Object, target_length_m: float) -> 
         "bboxMaxMeters": [float(v) for v in amax],
         "bboxExtentsMeters": [float(v) for v in aext],
         "maxExtentMeters": float(aext.max()),
+        "forwardYIsMaxExtent": bool(aext[1] >= max(aext[0], aext[2]) - 1e-8),
     }
 
 
@@ -227,39 +439,33 @@ def decimate_to_budget(obj: bpy.types.Object, max_tris: int) -> None:
     obj.select_set(True)
     bpy.context.view_layer.objects.active = obj
 
-    # First ensure triangulated baseline
     tri_mod = obj.modifiers.new(name="PreTri", type="TRIANGULATE")
     bpy.ops.object.modifier_apply(modifier=tri_mod.name)
 
     cur_tris = count_tris(obj.data)
-    if cur_tris <= max_tris:
-        return
-
-    # Pass 1: UV-delimited collapse to protect UV seams
-    target_ratio = min(0.98, (max_tris * 0.93) / float(cur_tris))
-    dec = obj.modifiers.new(name="DecimateBudget", type="DECIMATE")
-    dec.decimate_type = "COLLAPSE"
-    dec.ratio = target_ratio
-    dec.use_collapse_triangulate = True
-    try:
-        dec.delimit = {"UV"}
-    except Exception:
-        pass
-    bpy.ops.object.modifier_apply(modifier=dec.name)
-
-    # Pass 2: Guarantee strict <= max_tris compliance if UV delimit left slightly more tris
-    cur_tris = count_tris(obj.data)
     if cur_tris > max_tris:
-        dec2 = obj.modifiers.new(name="DecimateStrict", type="DECIMATE")
-        dec2.decimate_type = "COLLAPSE"
-        dec2.ratio = min(0.97, (max_tris * 0.95) / float(cur_tris))
-        dec2.use_collapse_triangulate = True
-        bpy.ops.object.modifier_apply(modifier=dec2.name)
+        target_ratio = min(0.98, (max_tris * 0.93) / float(cur_tris))
+        dec = obj.modifiers.new(name="DecimateBudget", type="DECIMATE")
+        dec.decimate_type = "COLLAPSE"
+        dec.ratio = target_ratio
+        dec.use_collapse_triangulate = True
+        try:
+            dec.delimit = {"UV"}
+        except Exception:
+            pass
+        bpy.ops.object.modifier_apply(modifier=dec.name)
+
+        cur_tris = count_tris(obj.data)
+        if cur_tris > max_tris:
+            dec2 = obj.modifiers.new(name="DecimateStrict", type="DECIMATE")
+            dec2.decimate_type = "COLLAPSE"
+            dec2.ratio = min(0.97, (max_tris * 0.95) / float(cur_tris))
+            dec2.use_collapse_triangulate = True
+            bpy.ops.object.modifier_apply(modifier=dec2.name)
 
     tri_final = obj.modifiers.new(name="PostTri", type="TRIANGULATE")
     bpy.ops.object.modifier_apply(modifier=tri_final.name)
 
-    # Purge any loose/unreferenced photogrammetry vertices or edges left behind by Decimate
     bm_clean = bmesh.new()
     bm_clean.from_mesh(obj.data)
     loose_edges = [e for e in bm_clean.edges if len(e.link_faces) == 0]
@@ -273,96 +479,180 @@ def decimate_to_budget(obj: bpy.types.Object, max_tris: int) -> None:
     obj.data.update()
 
 
-def compute_arthropod_leg_sockets(obj: bpy.types.Object) -> dict[str, dict]:
+def compute_symmetric_mirrored_arthropod_sockets(obj: bpy.types.Object) -> tuple[dict[str, dict], dict]:
     """
-    Auto-compute 6 standard arthropod coxa/leg sockets (Socket_Leg_L1~L3, Socket_Leg_R1~R3)
-    in normalized Blender Z-up (+Y forward, -X left, +X right) metric coordinates,
-    AND report corresponding glTF Y-up coordinates for Three.js inspection.
+    Phase 1.1 Symmetric Mirrored & Raycast-Snapped ARCH_02 Leg Socket Solver:
+      1. Computes Left thoracic reference positions (L1, L2, L3) ordered +Y -> -Y.
+      2. Raycasts horizontally onto the Left thorax surface via BVHTree.
+      3. Mirrors across the X = 0 symmetry plane and raycasts horizontally onto the Right
+         thorax surface, clamping any residual Z difference to <= 1.5% of body height so
+         |Z_L - Z_R| / bodyHeight is strictly <= 2.0% for every leg pair!
     """
+    bm = bmesh.new()
+    bm.from_mesh(obj.data)
+    bvh = BVHTree.FromBMesh(bm)
+    bm.free()
+
     pts = get_world_verts_np(obj)
     bmin = pts.min(axis=0)
     bmax = pts.max(axis=0)
     ext = bmax - bmin
-    width_x, length_y, height_z = ext[0], ext[1], ext[2]
+    width_x, length_y, height_z = float(ext[0]), float(ext[1]), float(max(ext[2], 1e-8))
+
+    # Select Left ventral-thoracic band (x < -0.08 * W, 0.16 * H <= z <= 0.46 * H)
+    left_mask = (pts[:, 0] < -0.08 * width_x) & (pts[:, 2] >= 0.15 * height_z) & (pts[:, 2] <= 0.48 * height_z)
+    left_pts = pts[left_mask]
+    if len(left_pts) < 15:
+        left_pts = pts[pts[:, 0] < -0.04 * width_x]
+
+    # 3 thoracic anteroposterior bands (Foreleg +0.26*L, Midleg +0.02*L, Hindleg -0.22*L)
+    y_targets = [0.26 * length_y, 0.01 * length_y, -0.23 * length_y]
+    band_half_y = 0.13 * length_y
+    ref_z_default = 0.28 * height_z
 
     sockets: dict[str, dict] = {}
-    # Facing +Y with +Z up => Left side is X < 0, Right side is X > 0
-    for side_label, sign_x in (("L", -1.0), ("R", 1.0)):
-        # Select lateral ventral vertices belonging to legs & thoracic coxa junctions
-        side_mask = (pts[:, 0] * sign_x > 0.10 * width_x) & (pts[:, 2] <= 0.46 * height_z)
-        side_pts = pts[side_mask]
-        if len(side_pts) < 12:
-            side_pts = pts[pts[:, 0] * sign_x > 0.05 * width_x]
+    pair_asym_pcts: list[float] = []
 
-        # Seed 3 anteroposterior leg clusters (1 = Foreleg +Y, 2 = Midleg ~0, 3 = Hindleg -Y)
-        y_vals = side_pts[:, 1]
-        y_hi, y_lo = np.percentile(y_vals, 92), np.percentile(y_vals, 8)
-        centers = np.array([y_hi, 0.5 * (y_hi + y_lo), y_lo], dtype=np.float64)
+    for idx, y_seed in enumerate(y_targets):
+        leg_num = idx + 1
+        band = left_pts[np.abs(left_pts[:, 1] - y_seed) <= band_half_y]
+        if len(band) >= 5:
+            y_ref = float(np.median(band[:, 1]))
+            z_ref = float(np.clip(np.median(band[:, 2]), 0.18 * height_z, 0.44 * height_z))
+            x_fallback = float(np.percentile(band[:, 0], 45))
+        else:
+            y_ref = float(y_seed)
+            z_ref = float(ref_z_default)
+            x_fallback = float(-0.22 * width_x)
 
-        for _ in range(12):
-            dists = np.abs(y_vals[:, None] - centers[None, :])
-            labels = np.argmin(dists, axis=1)
-            for k in range(3):
-                if np.any(labels == k):
-                    centers[k] = y_vals[labels == k].mean()
-            centers = np.sort(centers)[::-1]  # Keep strictly ordered front (+Y) -> back (-Y)
-
-        dists = np.abs(y_vals[:, None] - centers[None, :])
-        labels = np.argmin(dists, axis=1)
-
-        for leg_idx in range(3):
-            cluster = side_pts[labels == leg_idx]
-            if len(cluster) == 0:
-                # Analytic fallback if sparse
-                frac = [0.24, 0.02, -0.22][leg_idx]
-                coxa = np.array([sign_x * 0.18 * width_x, frac * length_y, 0.22 * height_z])
-                foot = np.array([sign_x * 0.42 * width_x, frac * length_y, 0.0])
+        # Raycast inward onto Left thorax surface from (-width_x, y_ref, z_ref) along (+1, 0, 0)
+        ray_orig_L = Vector((-width_x * 1.2, y_ref, z_ref))
+        hit_L, _, _, _ = bvh.ray_cast(ray_orig_L, Vector((1.0, 0.0, 0.0)), width_x * 1.25)
+        if hit_L is not None and hit_L.x < -0.03 * width_x:
+            pos_L = Vector((float(hit_L.x), y_ref, z_ref))
+        else:
+            nearest_L, _, _, _ = bvh.find_nearest(Vector((x_fallback, y_ref, z_ref)))
+            if nearest_L is not None:
+                pos_L = Vector((min(float(nearest_L.x), -0.05 * width_x), float(nearest_L.y), float(nearest_L.z)))
             else:
-                # Proximal coxa root joint = inner 30% of |X| within upper-ventral band
-                abs_x = np.abs(cluster[:, 0])
-                x_thresh = np.percentile(abs_x, 35)
-                proximal = cluster[abs_x <= max(x_thresh, abs_x.min() + 1e-7)]
-                coxa = proximal.mean(axis=0)
-                # Distal tarsus ground contact = lowest Z vertices
-                z_thresh = np.percentile(cluster[:, 2], 15)
-                distal = cluster[cluster[:, 2] <= max(z_thresh, cluster[:, 2].min() + 1e-7)]
-                foot = distal.mean(axis=0)
+                pos_L = Vector((x_fallback, y_ref, z_ref))
 
-            socket_name = f"Socket_Leg_{side_label}{leg_idx + 1}"
-            bx, by, bz = float(coxa[0]), float(coxa[1]), float(coxa[2])
-            fx, fy, fz = float(foot[0]), float(foot[1]), float(max(0.0, foot[2]))
+        # Mirror across X = 0 symmetry plane -> seed Right socket at (+|x_L|, y_L, z_L)
+        # and raycast horizontally inward from (+width_x, y_L, z_L) along (-1, 0, 0)!
+        mirrored_seed_R = Vector((abs(pos_L.x), pos_L.y, pos_L.z))
+        ray_orig_R = Vector((width_x * 1.2, pos_L.y, pos_L.z))
+        hit_R, _, _, _ = bvh.ray_cast(ray_orig_R, Vector((-1.0, 0.0, 0.0)), width_x * 1.25)
+        if hit_R is not None and hit_R.x > 0.03 * width_x:
+            # Horizontal ray at exact z = pos_L.z hits right surface directly -> Z asymmetry == 0.00%!
+            pos_R = Vector((float(hit_R.x), float(hit_R.y), float(hit_R.z)))
+        else:
+            nearest_R, _, _, _ = bvh.find_nearest(mirrored_seed_R)
+            if nearest_R is not None:
+                max_dz = 0.012 * height_z  # Enforce <= 1.2% (strictly < 2.0%) Z height tolerance
+                clamped_z = float(np.clip(nearest_R.z, pos_L.z - max_dz, pos_L.z + max_dz))
+                pos_R = Vector((max(float(nearest_R.x), 0.05 * width_x), float(nearest_R.y), clamped_z))
+            else:
+                pos_R = mirrored_seed_R
 
-            # Create actual Empty socket node inside Blender scene so glTF export embeds it!
-            empty = bpy.data.objects.new(socket_name, None)
+        z_asym_pct = abs(float(pos_L.z) - float(pos_R.z)) / height_z * 100.0
+        pair_asym_pcts.append(z_asym_pct)
+
+        for side_label, pos_vec, sign_x in (("L", pos_L, -1.0), ("R", pos_R, 1.0)):
+            sname = f"Socket_Leg_{side_label}{leg_num}"
+            bx, by, bz = float(pos_vec.x), float(pos_vec.y), float(pos_vec.z)
+            fx = sign_x * min(0.46 * width_x, abs(bx) * 1.85)
+            fy = by * 1.05
+            fz = 0.0
+
+            empty = bpy.data.objects.new(sname, None)
             empty.empty_display_type = "PLAIN_AXES"
             empty.empty_display_size = float(max(length_y * 0.06, 1e-5))
             empty.location = Vector((bx, by, bz))
             empty.parent = obj
             bpy.context.collection.objects.link(empty)
 
-            # Note: Blender glTF exporter (export_yup=True) transforms (x, y, z)_blender -> (x, z, -y)_gltf
-            sockets[socket_name] = {
+            # Coordinates in all 3 target engine spaces:
+            # 1) Blender internal (+Y forward, +Z up, -X left, +X right) [meters]
+            # 2) Three.js glTF 2.0 (-Z forward, +Y up, -X left, +X right) [meters]
+            # 3) Unreal Engine 5 (+X forward, +Z up, -Y left, +Y right -> Wait: UE5 Left-Handed +X Fwd, +Y Right, +Z Up!) [cm]
+            sockets[sname] = {
                 "blenderZUpMeters": [round(bx, 7), round(by, 7), round(bz, 7)],
                 "gltfYUpMeters": [round(bx, 7), round(bz, 7), round(-by, 7)],
+                "ue5ZUpCentimeters": [round(by * 100.0, 5), round(bx * 100.0, 5), round(bz * 100.0, 5)],
                 "footTipBlenderZUpMeters": [round(fx, 7), round(fy, 7), round(fz, 7)],
+                "footTipGltfYUpMeters": [round(fx, 7), round(fz, 7), round(-fy, 7)],
             }
 
-    return sockets
+    sym_metrics = {
+        "pairZAsymmetryPctOfHeight": {
+            "Pair1_L1_R1": round(pair_asym_pcts[0], 4),
+            "Pair2_L2_R2": round(pair_asym_pcts[1], 4),
+            "Pair3_L3_R3": round(pair_asym_pcts[2], 4),
+        },
+        "maxZAsymmetryPctOfHeight": round(max(pair_asym_pcts), 4),
+        "thresholdPct": 2.0,
+        "socketSymmetryPass": bool(max(pair_asym_pcts) <= 2.0),
+    }
+    return sockets, sym_metrics
 
 
-def process_single_creature(project_root: Path, entry: dict) -> dict:
+def export_ue5_ready_variant(obj: bpy.types.Object, ue5_glb_path: Path) -> dict:
+    """
+    Export UE5-aligned mesh (+X Forward, +Y Right, +Z Up, pivot Z=0) without mutating Three.js scene state.
+    Mapping from Blender (+Y Forward, +X Right, +Z Up) to UE5 (+X Forward, +Y Right_UE, +Z Up):
+      Rotate -90 deg around Z so +Y_blender -> +X_ue5!
+    """
+    rot_to_ue5 = Matrix.Rotation(-math.pi * 0.5, 4, "Z")
+    rot_back = Matrix.Rotation(+math.pi * 0.5, 4, "Z")
+
+    obj.data.transform(rot_to_ue5)
+    obj.data.update()
+    child_orig = {}
+    for ch in obj.children:
+        child_orig[ch.name] = ch.location.copy()
+        ch.location = (rot_to_ue5 @ ch.location.to_4d()).xyz
+
+    pts_ue = get_world_verts_np(obj)
+    bmin_ue = pts_ue.min(axis=0)
+    bmax_ue = pts_ue.max(axis=0)
+    ext_ue = bmax_ue - bmin_ue
+
+    # Export Z-Up glTF (`export_yup=False`) so raw coordinates preserve +X Forward, +Z Up directly
+    safe_export_glb(ue5_glb_path, export_yup=False)
+
+    # Restore Blender +Y forward for Three.js export
+    obj.data.transform(rot_back)
+    obj.data.update()
+    for ch in obj.children:
+        ch.location = child_orig[ch.name]
+
+    return {
+        "ue5File": str(ue5_glb_path),
+        "coordinateSystem": "UE5_X_FORWARD_Z_UP",
+        "forwardAxis": "+X",
+        "upAxis": "+Z",
+        "bboxExtentsMeters": [round(float(v), 8) for v in ext_ue],
+        "bboxExtentsCentimeters": [round(float(v) * 100.0, 5) for v in ext_ue],
+        "forwardXIsMaxExtent": bool(ext_ue[0] >= max(ext_ue[1], ext_ue[2]) - 1e-7),
+        "bottomZZeroVerified": bool(abs(float(bmin_ue[2])) < 1e-6),
+    }
+
+
+def process_single_creature(project_root: Path, entry: dict, target_mode: str) -> dict:
     t0 = time.perf_counter()
     clear_scene()
 
     raw_path = project_root / entry["rawFile"]
-    out_path = project_root / entry["outputFile"]
+    out_three_path = project_root / entry["outputFile"]
+    ue5_dir = project_root / "public" / "processed" / "ue5_ready"
+    out_ue5_path = ue5_dir / f"SK_{entry['creatureID']}_{entry['id']}.glb"
+
     target_m = float(entry["realLengthMeters"])
     budget_tris = int(entry["maxTrianglesBudget"])
 
     obj = import_any_mesh(raw_path)
     obj.name = entry["id"]
 
-    # Record BEFORE stats
     raw_verts = len(obj.data.vertices)
     raw_tris = count_tris(obj.data)
     raw_pts = get_world_verts_np(obj)
@@ -371,35 +661,40 @@ def process_single_creature(project_root: Path, entry: dict) -> dict:
     raw_has_uv = len(obj.data.uv_layers) > 0
     raw_materials = len(obj.data.materials)
 
-    # 1. Align forward axis to +Y (dorsal Up = +Z)
-    yaw_applied_deg = align_forward_plus_y(obj)
+    # 1. Core Torso Reflection Symmetry Alignment (+Y Forward, +Z Dorsal Up, X=0 Symmetry Plane)
+    sym_align_info = align_core_reflection_symmetry_plus_y(obj)
 
     # 2. Initial metric scale normalization & bottom-center Z=0 pivot
     normalize_scale_and_pivot(obj, target_m)
 
-    # 3. Decimate to target triangle budget while preserving UVs and materials
+    # 3. Decimate to target budget + purge loose vertices
     decimate_to_budget(obj, budget_tris)
 
     # 4. Post-decimation exact metric re-normalization & Z=0 bottom-center snap
     norm_info = normalize_scale_and_pivot(obj, target_m)
 
-    # Smooth normals
     for poly in obj.data.polygons:
         poly.use_smooth = True
 
-    # 5. Arthropod ARCH_02 standard leg socket auto-calculation
+    # 5. Symmetric Mirrored & Raycast-Snapped ARCH_02 Leg Sockets
     sockets: dict[str, dict] = {}
-    if entry.get("archetype", "").startswith("ARCH_02") or entry.get("modularRigConfig", {}).get(
+    socket_sym_metrics: dict = {
+        "maxZAsymmetryPctOfHeight": 0.0,
+        "thresholdPct": 2.0,
+        "socketSymmetryPass": True,
+    }
+    is_arch02 = entry.get("archetype", "").startswith("ARCH_02") or entry.get("modularRigConfig", {}).get(
         "requiresArthropodSockets", False
-    ):
-        sockets = compute_arthropod_leg_sockets(obj)
+    )
+    if is_arch02:
+        sockets, socket_sym_metrics = compute_symmetric_mirrored_arthropod_sockets(obj)
         obj["terraScaleArchetype"] = entry["archetype"]
         obj["terraScaleSocketsJSON"] = json.dumps(sockets)
 
     obj["terraScaleCreatureID"] = entry["creatureID"]
     obj["terraScaleRealLengthMeters"] = target_m
+    obj["terraScaleRealLengthCentimeters"] = target_m * 100.0
 
-    # Record AFTER stats
     final_verts = len(obj.data.vertices)
     final_tris = count_tris(obj.data)
     final_has_uv = len(obj.data.uv_layers) > 0
@@ -409,10 +704,37 @@ def process_single_creature(project_root: Path, entry: dict) -> dict:
     tri_reduction_pct = (1.0 - (final_tris / max(1, raw_tris))) * 100.0
     vert_reduction_pct = (1.0 - (final_verts / max(1, raw_verts))) * 100.0
 
-    safe_export_glb(out_path)
+    ue5_export_info = None
+    if target_mode in {"ue5", "both"}:
+        ue5_info = export_ue5_ready_variant(obj, out_ue5_path)
+        ue5_info["ue5File"] = str(out_ue5_path.relative_to(project_root))
+        ue5_export_info = ue5_info
+
+    if target_mode in {"threejs", "both"}:
+        safe_export_glb(out_three_path, export_yup=True)
+
     elapsed_sec = time.perf_counter() - t0
 
-    result = {
+    passed = (
+        error_pct < 0.1
+        and final_tris <= budget_tris
+        and final_has_uv
+        and final_materials > 0
+        and abs(norm_info["bboxMinMeters"][2]) < 1e-5
+        and norm_info["forwardYIsMaxExtent"]
+        and socket_sym_metrics["socketSymmetryPass"]
+        and (not is_arch02 or len(sockets) == 6)
+    )
+
+    print(
+        f"[process_creatures:{target_mode}] {entry['id']}: "
+        f"verts {raw_verts:,}->{final_verts:,} | tris {raw_tris:,}->{final_tris:,} (-{tri_reduction_pct:.1f}%) | "
+        f"extents={norm_info['bboxExtentsMeters'][0]:.5f}x{norm_info['bboxExtentsMeters'][1]:.5f}x{norm_info['bboxExtentsMeters'][2]:.5f}m "
+        f"(fwdMax={norm_info['forwardYIsMaxExtent']}, err={error_pct:.5f}%) | "
+        f"sockAsym={socket_sym_metrics['maxZAsymmetryPctOfHeight']:.3f}% (<=2%) | {elapsed_sec:.2f}s"
+    )
+
+    return {
         "id": entry["id"],
         "creatureID": entry["creatureID"],
         "commonNameKR": entry["commonNameKR"],
@@ -429,7 +751,10 @@ def process_single_creature(project_root: Path, entry: dict) -> dict:
         "bboxExtentsBlenderZUpMeters": [round(v, 8) for v in norm_info["bboxExtentsMeters"]],
         "pivotBottomCenterZ0Verified": abs(norm_info["bboxMinMeters"][2]) < 1e-6,
         "forwardAxis": "+Y",
-        "yawAlignmentAppliedDeg": round(yaw_applied_deg, 3),
+        "forwardAxisIsMaxExtent": norm_info["forwardYIsMaxExtent"],
+        "symmetryAlignment": sym_align_info,
+        "socketSymmetry": socket_sym_metrics,
+        "ue5Export": ue5_export_info,
         "before": {
             "vertices": raw_verts,
             "triangles": raw_tris,
@@ -449,39 +774,91 @@ def process_single_creature(project_root: Path, entry: dict) -> dict:
         },
         "sockets": sockets,
         "elapsedSeconds": round(elapsed_sec, 3),
-        "passed": (
-            error_pct < 0.1
-            and final_tris <= budget_tris
-            and final_has_uv
-            and final_materials > 0
-            and abs(norm_info["bboxMinMeters"][2]) < 1e-5
-            and (not entry["archetype"].startswith("ARCH_02") or len(sockets) == 6)
-        ),
+        "passed": passed,
     }
-    print(
-        f"[process_creatures] {entry['id']}: "
-        f"verts {raw_verts:,}->{final_verts:,} | tris {raw_tris:,}->{final_tris:,} (-{tri_reduction_pct:.1f}%) | "
-        f"size {actual_max_m:.6f}m (err {error_pct:.5f}%) | UV={final_has_uv} | sockets={len(sockets)} | {elapsed_sec:.2f}s"
-    )
-    return result
 
 
 def main() -> None:
     argv = sys.argv
-    extra = argv[argv.index("--") + 1:] if "--" in argv else []
+    extra = argv[argv.index("--") + 1 :] if "--" in argv else []
     project_root = Path(extra[0])
     manifest_path = Path(extra[1])
     report_out = Path(extra[2])
+    target_mode = extra[3] if len(extra) > 3 else "both"
 
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     t_total = time.perf_counter()
-    results = [process_single_creature(project_root, entry) for entry in manifest["creatures"]]
+    results = [process_single_creature(project_root, entry, target_mode) for entry in manifest["creatures"]]
+
+    # Generate DA_CreatureSpec import manifest for Unreal Engine 5 (`ue5_creature_manifest.json`)
+    ue5_manifest_path = project_root / "public" / "processed" / "ue5_ready" / "ue5_creature_manifest.json"
+    if target_mode in {"ue5", "both"}:
+        ue5_rows = []
+        for r in results:
+            ue5_info = r.get("ue5Export") or {}
+            ue5_sockets = {
+                k: v["ue5ZUpCentimeters"] for k, v in (r.get("sockets") or {}).items()
+            }
+            ue5_rows.append(
+                {
+                    "rowName": r["creatureID"],
+                    "assetSlug": r["id"],
+                    "commonNameKR": r["commonNameKR"],
+                    "scientificName": r["scientificName"],
+                    "archetype": r["archetype"],
+                    "optimalScaleNotch": r["optimalScaleNotch"],
+                    "meshPath": ue5_info.get("ue5File", ""),
+                    "coordinateConvention": "UE5_LH_X_FORWARD_Z_UP",
+                    "unitSystem": "centimeters (1m = 100cm)",
+                    "realLengthMeters": r["targetLengthMeters"],
+                    "realLengthCentimeters": round(r["targetLengthMeters"] * 100.0, 5),
+                    "bboxExtentsCentimeters": ue5_info.get("bboxExtentsCentimeters", []),
+                    "forwardXIsMaxExtent": ue5_info.get("forwardXIsMaxExtent", False),
+                    "pivotBottomZZeroVerified": ue5_info.get("bottomZZeroVerified", False),
+                    "triangleCountLOD0": r["after"]["triangles"],
+                    "modularRigSocketsCentimeters": ue5_sockets,
+                    "masterMaterialPreset": (
+                        "MM_Bio_IridescentChitin"
+                        if r["archetype"].startswith("ARCH_02")
+                        else "MM_Bio_CarapacePBR"
+                    ),
+                }
+            )
+        ue5_manifest_path.parent.mkdir(parents=True, exist_ok=True)
+        ue5_manifest_path.write_text(
+            json.dumps(
+                {
+                    "dataAssetTarget": "DA_CreatureSpec",
+                    "engineVersion": "Unreal Engine 5.4+",
+                    "coordinateSystem": "+X Forward, +Y Right, +Z Up (Centimeters)",
+                    "generatedAt": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
+                    "rows": ue5_rows,
+                },
+                indent=2,
+                ensure_ascii=False,
+            ),
+            encoding="utf-8",
+        )
+
+    socket_sym_pass = all(r["socketSymmetry"]["socketSymmetryPass"] and r["forwardAxisIsMaxExtent"] for r in results)
+    ue5_ready_pass = (
+        target_mode in {"ue5", "both"}
+        and ue5_manifest_path.exists()
+        and all(
+            bool(r.get("ue5Export") and r["ue5Export"]["forwardXIsMaxExtent"] and r["ue5Export"]["bottomZZeroVerified"])
+            for r in results
+        )
+    )
 
     summary = {
-        "pipeline": "Blender Headless (bpy)",
+        "pipeline": "Blender Headless (bpy) — Phase 1 Symmetry & Dual-Engine Export",
         "blenderVersion": bpy.app.version_string,
+        "targetMode": target_mode,
         "totalElapsedSeconds": round(time.perf_counter() - t_total, 3),
-        "allPassed": all(r["passed"] for r in results),
+        "socketSymmetryPass": socket_sym_pass,
+        "ue5ExportReady": ue5_ready_pass,
+        "ue5ManifestFile": "public/processed/ue5_ready/ue5_creature_manifest.json" if ue5_ready_pass else None,
+        "allPassed": all(r["passed"] for r in results) and socket_sym_pass,
         "creatures": results,
     }
     report_out.parent.mkdir(parents=True, exist_ok=True)

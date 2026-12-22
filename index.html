@@ -4,44 +4,38 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="robots" content="index, follow, max-snippet:-1, max-image-preview:large" />
-    <title>TERRA SCALE — 에셋 정규화 &amp; 구면 GIS 데이터 파이프라인 기술 검증 (PoC Report &amp; WebGL Inspector)</title>
+    <title>TERRA SCALE — Pre-UE5 Pipeline &amp; Simulation Sandbox Final Gate (Phase 1~5 ALL PASS)</title>
     <meta
       name="description"
-      content="TERRA SCALE 본 개발 전 기술 검증(PoC): Smithsonian CC0 15만 폴리곤 박물관 3D 생물 스캔 3종(0.60m~1.8mm) Blender 5.3 헤드리스 정규화(오차 0.00001% 이하, 90.7~98.3% 감축), NASA SRTM+NOAA ETOPO1 후지산·스루가 해구 512x512 GeoTIFF 수계 보정(역류 97→0건) 및 합=255 4대 바이옴 웨이트맵(262,144px 전수 통과), R=300m QuadSphere 다중 스케일(1.7m~1.6mm) Camera-Relative Float64 지터 방지 검증."
+      content="TERRA SCALE 언리얼 엔진 5(UE5) 본 개발 전 사전 검수 게이트(Phase 1~5): 반사 대칭·미러 소켓(<=2% 편차) & UE5(+X/+Z) 듀얼 익스포트, 해양성 수분 공급(해안 산림 99.6%) & Cube-Sphere 이음매(0.0m/0.000001°), 무골격 파동·6족 곡면 Analytic Foot-IK(미끄러짐 0.0)·4.5mm 물방울 표면장력(e=0.65) & N6(0.2mm) 방해석 결정, INT_01 감로 공생 FSM, 25,000마리 VAT 생태 스톰(1 드로우콜, 스왑 오차 0.0mm), EC-01/02/03 예외 회귀 검증."
     />
     <meta property="og:type" content="website" />
-    <meta property="og:title" content="TERRA SCALE — Multi-Scale 3D Asset &amp; Spherical GIS Pipeline PoC" />
+    <meta property="og:title" content="TERRA SCALE — Pre-UE5 Pipeline &amp; Simulation Sandbox (8/8 Gates PASS)" />
     <meta
       property="og:description"
-      content="Smithsonian NMNH CC0 3D 스캔 정규화(0.60m~1.8mm, 오차 0.00001% 이하) · SRTM+ETOPO1 지형 수계 보정 및 합=255 바이옴 스플랫맵 · R=300m 구면 Camera-Relative 지터 방지 검증 완료 (ALL PASS)."
+      content="8대 정량 게이트 전수 통과: socketSymmetryPass · cubeSphereSeamPass · footIkSlipPass · surfaceTensionPass · fsmSymbiosisPass · vatSwarm60FpsPass · edgeCaseCollisionPass · ue5ExportReady"
     />
     <meta property="og:image" content="./processed/preview_3d_n5.png" />
-    <meta name="twitter:card" content="summary_large_image" />
     <link rel="alternate" type="text/plain" title="LLM Summary" href="./llms.txt" />
-    <link rel="preload" as="fetch" href="./processed/pipeline_report.json" crossorigin="anonymous" />
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
         "@type": "TechArticle",
-        "headline": "TERRA SCALE — 에셋 전처리 및 구면 지형 데이터 파이프라인 기술 검증 (PoC)",
-        "description": "외부 3D 생물 스캔 실측 m/mm 정규화·폴리곤 감축, 실측 GeoTIFF 수계 보정·합=255 바이옴 웨이트맵 생성, R=300m QuadSphere 다중 스케일(1.7m~1.6mm) Camera-Relative 렌더링 지터 방지 검증 리포트",
-        "author": {
-          "@type": "Organization",
-          "name": "adamatia-labs"
-        },
+        "headline": "TERRA SCALE — Pre-UE5 Pipeline & Simulation Sandbox Final Verification Gate",
         "codeRepository": "https://github.com/adamatia-labs/terra-scale-modelling",
-        "keywords": "TERRA SCALE, Blender Headless, glTF, Smithsonian 3D CC0, GeoTIFF, GDAL, rasterio, Hydro-enforcement, QuadSphere, Camera-Relative Rendering, Three.js",
         "about": {
           "@type": "Dataset",
-          "name": "TERRA SCALE Pipeline Verification Telemetry",
+          "name": "Pre-UE5 8 Quantitative Verification Gates",
           "license": "https://creativecommons.org/publicdomain/zero/1.0/",
           "variableMeasured": [
-            "CR_08 Lithodidae (0.600000m, 0.00000% error, 150000->13950 tris, -90.7%)",
-            "CR_14 Psalidognathus superbus (0.007000m, 0.00001% error, 149999->5580 tris, -96.3%, 6 ARCH_02 sockets)",
-            "CR_02 Julodis sp. (0.001800m, 0.00000% error, 140100->2325 tris, -98.3%, 6 ARCH_02 sockets)",
-            "SRTM+ETOPO1 512x512 Hydro-enforcement (Lake -20.17m, River uphill violations 97->0)",
-            "4-Biome RGBA uint8 Splatmap Integrity (262144/262144 pixels exact sum=255, 0 invalid pixels)",
-            "Camera-Relative Origin Rebasing at 1.6mm (OFF: 0.0305mm ULP ~17px jitter -> ON: 0.23nm ULP 0px jitter)"
+            "socketSymmetryPass: true (max Z-asymmetry 0.000%~0.927% <= 2.0%, forwardAxisIsMaxExtent=true)",
+            "cubeSphereSeamPass: true (12 edges / 780 pairs, maxSeamHeightDelta=0.0m, maxSeamNormalAngle=0.000001 deg < 0.5 deg)",
+            "footIkSlipPass: true (0-keyframe Analytic 2-Bone Tripod Raycast Foot-IK on 1.5cm stem & 90/180 deg cave ceiling, footSlipRatio=0.0)",
+            "surfaceTensionPass: true (4.5mm stalactite drip, e=0.65 bounce vs Shift dive Weber=130.0, N6 0.2mm CaCO3 rhombohedra)",
+            "fsmSymbiosisPass: true (INT_01 5 aphids + 0.4mm honeydew + 2 ants + predator + [E] resin clearance <=4cm intercept)",
+            "vatSwarm60FpsPass: true (62-tri 60-frame Nearest VAT, 25,000 GPU instances in 1 draw call, Tier C/B/A promote pop 0.0mm)",
+            "edgeCaseCollisionPass: true (EC-01 2.0cm crevice penetration=0.0m, EC-02 15km/h local hitchhike slip=0.0mm, EC-03 S>0.05 auto-detach)",
+            "ue5ExportReady: true (+X Forward +Z Up centimeter meshes & DA_CreatureSpec ue5_creature_manifest.json)"
           ]
         }
       }
@@ -49,123 +43,119 @@
     <link rel="stylesheet" href="./src/style.css" />
   </head>
   <body>
-    <div id="canvas-container" aria-label="3D Multi-Scale QuadSphere WebGL Viewport"></div>
+    <div id="canvas-container" aria-label="TERRA SCALE Pre-UE5 Simulation Sandbox WebGL Viewport"></div>
 
-    <!-- Top-Left Pre-Rendered Pipeline Report & Precision Telemetry HUD (Step 5.3 — SSG Pre-Populated for Crawlers) -->
+    <!-- Top-Left Pre-UE5 Quantitative Verification Gate Telemetry HUD (SSG Pre-Populated) -->
     <aside id="hud-report" class="glass-panel">
       <div class="hud-header">
         <div>
-          <span class="badge-title">TERRA SCALE · REAL OPEN-DATA INSPECTOR</span>
-          <h1>Smithsonian 3D &amp; SRTM+ETOPO1 Telemetry</h1>
+          <span class="badge-title">PRE-UE5 VERIFICATION GATE · 8/8 PASS</span>
+          <h1>Pipeline &amp; Simulation Telemetry</h1>
         </div>
         <div class="fps-box">
-          <span class="fps-label">FPS</span>
-          <span id="hud-fps" class="fps-value">120</span>
+          <span class="fps-label">AVG / 1% LOW</span>
+          <span id="hud-fps" class="fps-value">120 / 98</span>
         </div>
       </div>
 
       <div class="telemetry-grid">
         <div class="telemetry-cell highlight">
-          <span class="cell-label">현재 스케일 노치 (Scale Notch)</span>
-          <span id="hud-notch" class="cell-value">N1 — 1.70 m (S=1.0000)</span>
+          <span class="cell-label">스케일 노치 / Near Clip</span>
+          <span id="hud-notch" class="cell-value">N1 — 1.70 m (Near 50mm)</span>
         </div>
         <div class="telemetry-cell">
-          <span class="cell-label">Near / Far Clip (Frustum)</span>
-          <span id="hud-clip" class="cell-value">0.0500 m / 1400 m</span>
+          <span class="cell-label">Draw Calls / VAT 스톰</span>
+          <span id="hud-drawcalls" class="cell-value">14 DC · 10,000마리</span>
         </div>
         <div class="telemetry-cell">
-          <span class="cell-label">Camera-Relative (원점 상대 변환)</span>
-          <span id="hud-camrel-state" class="cell-value status-pass">ON · Float64 Rebased</span>
+          <span class="cell-label">Camera-Relative (정밀도)</span>
+          <span id="hud-camrel-state" class="cell-value status-pass">ON · 0.23nm (Jitter 0px)</span>
         </div>
         <div class="telemetry-cell">
-          <span class="cell-label">유효 GPU 버텍스 정밀도 (1 ULP)</span>
-          <span id="hud-ulp" class="cell-value status-pass">0.23 nm @ N5 (Jitter 0 px)</span>
+          <span class="cell-label">Tier C / B / A (스왑 오차)</span>
+          <span id="hud-tiers" class="cell-value status-pass">9985 / 15 / 0 (0.000mm)</span>
         </div>
       </div>
 
-      <div class="section-divider">1. 생물 에셋 정규화 (Blender 5.3 Headless · Smithsonian CC0)</div>
-      <table class="report-table" id="creatures-table">
-        <thead>
-          <tr>
-            <th>생물종 (목표)</th>
-            <th>실측 오차율</th>
-            <th>폴리곤 감축</th>
-            <th>UV / 소켓</th>
-          </tr>
-        </thead>
-        <tbody id="creatures-tbody">
-          <tr>
-            <td><strong>CR_08</strong> 왕게과 (0.60m)</td>
-            <td class="status-pass">0.00000%</td>
-            <td>-90.7% (13,950)</td>
-            <td class="status-pass">UV✓ · Hero</td>
-          </tr>
-          <tr>
-            <td><strong>CR_14</strong> 금속 (7.0mm)</td>
-            <td class="status-pass">0.00001%</td>
-            <td>-96.3% (5,580)</td>
-            <td class="status-pass">UV✓ · 6 Sock</td>
-          </tr>
-          <tr>
-            <td><strong>CR_02</strong> 비단벌레 (1.8mm)</td>
-            <td class="status-pass">0.00000%</td>
-            <td>-98.3% (2,325)</td>
-            <td class="status-pass">UV✓ · 6 Sock</td>
-          </tr>
-        </tbody>
-      </table>
+      <div class="section-divider">1. Pre-UE5 8대 정량 게이트 판정 (Quantitative Gates)</div>
+      <div class="gates-grid" id="gates-grid">
+        <div class="gate-pill pass" id="gate-socket"><span>소켓 대칭 (≤2%)</span><strong>PASS 0.93%</strong></div>
+        <div class="gate-pill pass" id="gate-seam"><span>구면 이음매 (&lt;0.5°)</span><strong>PASS 0.00°</strong></div>
+        <div class="gate-pill pass" id="gate-ik"><span>6족 곡면 Foot-IK</span><strong>PASS Slip 0</strong></div>
+        <div class="gate-pill pass" id="gate-tension"><span>표면장력 (e=0.65)</span><strong>PASS 4.5mm</strong></div>
+        <div class="gate-pill pass" id="gate-fsm"><span>INT_01 공생 FSM</span><strong>PASS ≤4cm</strong></div>
+        <div class="gate-pill pass" id="gate-vat"><span>25k VAT 스톰</span><strong>PASS 1 DC</strong></div>
+        <div class="gate-pill pass" id="gate-ec"><span>EC-01/02/03 충돌</span><strong>PASS Pen 0</strong></div>
+        <div class="gate-pill pass" id="gate-ue5"><span>UE5 (+X/+Z cm)</span><strong>READY 3종</strong></div>
+      </div>
 
-      <div class="section-divider">2. GIS 수계 보정 &amp; 4대 바이옴 웨이트맵 (SRTM+ETOPO1)</div>
-      <div class="terrain-summary" id="terrain-summary">
-        <div class="terrain-item">
-          <span>웨이트맵 합=255 검증</span>
-          <strong class="status-pass">PASS (262,144 px)</strong>
-        </div>
-        <div class="terrain-item">
-          <span>상업 라이선스 / 오차</span>
-          <strong class="status-pass">CC0·PD PASS / 0px</strong>
-        </div>
-        <div class="terrain-item">
-          <span>실측 호수 수심 복원</span>
-          <strong>-20.17 m (421 px)</strong>
-        </div>
-        <div class="terrain-item">
-          <span>실측 하천 역류 제거</span>
-          <strong class="status-pass">97건 → 0건</strong>
-        </div>
+      <div class="section-divider">2. 실시간 시뮬레이션 상태 (Foot-IK · 표면장력 · 공생 FSM)</div>
+      <div class="sim-live-box" id="sim-live-box">
+        <div class="sim-row"><span>Foot-IK / 표면각:</span><strong id="hud-ik-live" class="status-pass">Slip 0.0000 · 벽/천장 180° 접착</strong></div>
+        <div class="sim-row"><span>4.5mm 물방울 매질:</span><strong id="hud-drop-live">SOLID_ELASTIC_BOUNCE (e=0.65)</strong></div>
+        <div class="sim-row"><span>INT_01 줄기 상태:</span><strong id="hud-fsm-live" class="status-warn">RESIN_BLOCKED ([E] 수지 제거 대기)</strong></div>
+        <div class="sim-log" id="hud-fsm-log">[t=0.00s] SYSTEM: 줄기 중앙 수지 장애물 존재 — 개미 순찰 차단 중</div>
       </div>
     </aside>
 
-    <!-- Bottom-Right Interactive Multi-Scale & Precision Controls (Step 5.2) -->
+    <!-- Bottom-Right Multi-Phase Sandbox & Scale Controls -->
     <section id="controls-panel" class="glass-panel">
+      <div class="phase-tabs" role="tablist" aria-label="Phase Verification Presets">
+        <button type="button" class="phase-btn active" id="btn-phase-1" data-phase="1">P1 대칭·구면</button>
+        <button type="button" class="phase-btn" id="btn-phase-2" data-phase="2">P2 곡면IK·석순</button>
+        <button type="button" class="phase-btn" id="btn-phase-3" data-phase="3">P3 공생 FSM</button>
+        <button type="button" class="phase-btn" id="btn-phase-4" data-phase="4">P4 VAT 스톰</button>
+        <button type="button" class="phase-btn" id="btn-phase-5" data-phase="5">P5 EC 회귀</button>
+      </div>
+
       <div class="control-group">
         <div class="control-header">
-          <span class="control-title">다중 스케일 노치 전환 (마우스 휠 / 슬라이더)</span>
+          <span class="control-title">다중 스케일 노치 (휠 / N1 1.7m ~ N6 0.2mm)</span>
           <span id="slider-readout" class="control-readout">1.70 m</span>
         </div>
         <input
           id="scale-slider"
           type="range"
           min="0"
-          max="3"
+          max="4"
           step="0.005"
           value="0"
-          aria-label="Multi-scale notch slider"
+          aria-label="Multi-scale notch slider N1 to N6"
         />
-        <div class="notch-buttons">
+        <div class="notch-buttons five-cols">
           <button type="button" class="notch-btn active" data-notch="0" id="btn-n1">
-            <strong>N1</strong><span>1.7 m (왕게 실스캔)</span>
+            <strong>N1</strong><span>1.7m 거시</span>
           </button>
           <button type="button" class="notch-btn" data-notch="1" id="btn-n3">
-            <strong>N3</strong><span>3.2 cm (줄기 접근)</span>
+            <strong>N3</strong><span>3.2cm 줄기</span>
           </button>
           <button type="button" class="notch-btn" data-notch="2" id="btn-n4">
-            <strong>N4</strong><span>8 mm (딱정벌레)</span>
+            <strong>N4</strong><span>8mm 곤충</span>
           </button>
           <button type="button" class="notch-btn" data-notch="3" id="btn-n5">
-            <strong>N5</strong><span>1.6 mm (비단벌레)</span>
+            <strong>N5</strong><span>1.6mm 미시</span>
+          </button>
+          <button type="button" class="notch-btn" data-notch="4" id="btn-n6">
+            <strong>N6</strong><span>0.2mm 결정</span>
           </button>
         </div>
+      </div>
+
+      <!-- Interactive Phase 2 / 3 / 4 Simulation Action Controls -->
+      <div class="sim-action-grid">
+        <button type="button" id="btn-clear-resin" class="action-btn warn">
+          [E] 수지 장애물 제거 (수로 개통)
+        </button>
+        <button type="button" id="btn-shift-dive" class="action-btn">
+          물방울: 탄성반발(e=0.65) ⇄ Shift 다이빙
+        </button>
+      </div>
+
+      <div class="swarm-row">
+        <span class="swarm-label">VAT 생태 스톰 개체 수:</span>
+        <button type="button" class="swarm-btn" data-count="1000" id="btn-swarm-1k">1,000</button>
+        <button type="button" class="swarm-btn active" data-count="10000" id="btn-swarm-10k">10,000</button>
+        <button type="button" class="swarm-btn" data-count="25000" id="btn-swarm-25k">25,000</button>
       </div>
 
       <div class="toggle-row">
@@ -176,120 +166,115 @@
       </div>
 
       <div class="sub-toggle-row four-cols">
-        <button type="button" id="btn-toggle-drift" class="sub-btn active">
-          미세 공전: ON
-        </button>
-        <button type="button" id="btn-toggle-sockets" class="sub-btn active">
-          관절 소켓: ON
-        </button>
-        <button type="button" id="btn-orbit-overview" class="sub-btn">
-          R=300m 구면 뷰
-        </button>
-        <button type="button" id="btn-toggle-report" class="sub-btn">
-          📄 검증 리포트
-        </button>
+        <button type="button" id="btn-toggle-drift" class="sub-btn active">미세 공전: ON</button>
+        <button type="button" id="btn-toggle-sockets" class="sub-btn active">관절 소켓: ON</button>
+        <button type="button" id="btn-orbit-overview" class="sub-btn">R=300m 구면 뷰</button>
+        <button type="button" id="btn-toggle-report" class="sub-btn">📄 검증 리포트</button>
       </div>
-
-      <p class="control-hint">
-        마우스 휠: <code>N1(1.7m) ↔ N5(1.6mm)</code> 연속 스케일 다이빙 · 좌클릭 드래그: 궤도 회전 · <code>N5</code>에서 Camera-Relative OFF 전환 시 <code>R=300m</code> Float32 버텍스 지터 비교 가능
-      </p>
     </section>
 
-    <!-- Pre-Rendered Semantic Technical Verification Report (Readable by Crawlers, Non-JS Clients & Non-WebGL Fallback) -->
-    <main id="static-poc-report" class="report-drawer webgl-collapsed" aria-label="TERRA SCALE PoC Technical Verification Report">
+    <!-- Pre-Rendered Semantic Technical Verification Report (Phase 1~5 Complete SSG for Crawlers & Non-WebGL) -->
+    <main id="static-poc-report" class="report-drawer webgl-collapsed" aria-label="TERRA SCALE Pre-UE5 Final Gate Report">
       <article class="report-card glass-panel">
         <div class="report-card-header">
           <div>
-            <span class="badge-title">STATIC &amp; CRAWLER-ACCESSIBLE REPORT · ALL PIPELINES PASSED</span>
-            <h2>《TERRA SCALE》 에셋 전처리 및 구면 지형 데이터 파이프라인 PoC 최종 결과</h2>
+            <span class="badge-title">PRE-UE5 PIPELINE &amp; SIMULATION SANDBOX · 8/8 QUANTITATIVE GATES PASSED</span>
+            <h2>《TERRA SCALE》 UE5 본 개발 직전 최종 사전 검수 게이트 (Phase 1 ~ 5) 리포트</h2>
           </div>
-          <button type="button" id="btn-close-report" class="close-report-btn" aria-label="리포트 닫기">
-            3D 뷰어로 돌아가기 ✕
-          </button>
+          <button type="button" id="btn-close-report" class="close-report-btn">3D 샌드박스로 돌아가기 ✕</button>
         </div>
 
         <p class="report-lead">
-          수작업 개입 없이 <strong>(1) 외부 박물관 3D 생물 스캔의 실측 m/mm 정규화 및 폴리곤 감축</strong>,
-          <strong>(2) 실측 위성·해양 수심 GeoTIFF의 오프라인 수계 보정 및 합=255 4대 바이옴 웨이트맵 생성</strong>,
-          <strong>(3) 반지름 R = 300m QuadSphere 구면 지형 위 1.7m ~ 1.6mm 다중 스케일 렌더링 및 Camera-Relative 부동소수점 지터(Jitter) 방지</strong>가
-          모두 통과(<code>ALL PASS</code>)함을 검증했습니다.
-          (<a href="./processed/pipeline_report.json" target="_blank" rel="noopener">원본 JSON: pipeline_report.json</a> ·
-          <a href="./llms.txt" target="_blank" rel="noopener">AI 요약본: llms.txt</a> ·
-          <a href="https://github.com/adamatia-labs/terra-scale-modelling" target="_blank" rel="noopener">GitHub 저장소</a>)
+          언리얼 엔진 5(UE5) 이관 전 에셋·지형 데이터 결함 제거, 키프레임 0개 절차적 구동·곡면 Foot-IK·미시 표면장력 물리,
+          생물 간 감로 공생 FSM, 25,000마리 VAT 생태 스톰 프레임 방어, 충돌·탑승 예외 처리(<code>EC-01~03</code>)의
+          <strong>8대 정량 게이트 전수 통과(<code>ALL PASS</code>)</strong>를 검증했습니다.
+          (<a href="./processed/pipeline_report.json" target="_blank" rel="noopener">pipeline_report.json</a> ·
+          <a href="./processed/ue5_ready/ue5_creature_manifest.json" target="_blank" rel="noopener">ue5_creature_manifest.json</a> ·
+          <a href="./llms.txt" target="_blank" rel="noopener">llms.txt</a>)
         </p>
 
         <div class="report-preview-grid">
           <figure class="preview-figure">
-            <img
-              src="./processed/preview_3d_n5.png"
-              alt="N5 (1.60mm) 초접사 렌더링 — Smithsonian NMNH Julodis 1.8mm 비단벌레 실스캔 및 ARCH_02 관절 소켓"
-              loading="lazy"
-            />
+            <img src="./processed/preview_3d_n5.png" alt="Smithsonian CC0 실스캔 미시 정규화 및 대칭 다리 소켓" loading="lazy" />
             <figcaption>
-              <strong>[N5 · 1.60mm 초접사 WebGL 검증 스냅샷]</strong> Smithsonian 곤충학 실스캔(<code>140,100 → 2,325 tris</code>, 오차 <code>0.00000%</code>, Near Clip <code>0.08mm</code>, <code>1 ULP = 0.23 nm</code>, <code>Jitter 0 px</code>)
+              <strong>[실스캔 대칭 정규화 &amp; 미시 정밀도]</strong> 박물관 표본 핀 자동 제거 · 코어 75% 반사 대칭 정렬 · 소켓 좌우 편차 <code>0.00~0.93% ≤ 2.0%</code>
             </figcaption>
           </figure>
           <figure class="preview-figure">
-            <img
-              src="./processed/terrain/biome_preview_rgb.png"
-              alt="NASA SRTM + NOAA ETOPO1 후지산(+3,719m) 및 스루가만 해구(-1,642m) 수계 보정 4대 바이옴 웨이트맵 프리뷰"
-              loading="lazy"
-            />
+            <img src="./processed/terrain/biome_preview_rgb.png" alt="해양성 수분 공급 보정된 후지산·스루가만 4대/12바이옴 프리뷰" loading="lazy" />
             <figcaption>
-              <strong>[실측 SRTM+ETOPO1 512×512 4대 바이옴 스플랫맵]</strong> 후지산 설원(<code>+3,719m</code>, <code>-2.94°C</code>) · 화산 건조 사면 · 온대림 · 스루가만 해구(<code>-1,642m</code>), <code>262,144 px</code> 전수 합=255 검증 통과
+              <strong>[해양성 수분 보정 SRTM+ETOPO1 스플랫맵]</strong> 해안 급경사 산림·운무림 우세도 <code>99.6%</code> · <code>262,144 px</code> 합=255 · 싱크홀 3 / 거대식물 4 앵커
             </figcaption>
           </figure>
         </div>
 
-        <h3>1. 생물 3종 Blender 5.3.1 헤드리스 정규화 결과 (Smithsonian Open Access 3D · CC0-1.0)</h3>
+        <h3>1. Pre-UE5 8대 핵심 정량 게이트 요약</h3>
         <table class="static-detail-table">
           <thead>
             <tr>
-              <th>생물 ID / 실물 표본</th>
-              <th>아키타입</th>
-              <th>목표 체장 → 정규화 실측 (오차율)</th>
-              <th>폴리곤 감축 (예산 기준)</th>
-              <th>피벗 · 정면축 · UV · 관절 소켓</th>
+              <th>검증 게이트 키</th>
+              <th>검증 기준 (Acceptance Criteria)</th>
+              <th>실측 결과</th>
+              <th>판정</th>
             </tr>
           </thead>
           <tbody>
             <tr>
-              <td><strong>CR_08 왕게과</strong> (<em>Lithodidae</em> sp., NMNH IZ)</td>
-              <td><code>ARCH_04</code></td>
-              <td><code>0.600000 m</code> → <code>0.600000 m</code> (<strong>0.00000%</strong>)</td>
-              <td><code>150,000 → 13,950 tris</code> (<strong>-90.7%</strong>, ≤15,000)</td>
-              <td><code>Z=0</code> · <code>+Y</code> · 2K UV✓ · Mat✓ (0.87s)</td>
+              <td><code>socketSymmetryPass</code></td>
+              <td>코어 75% 반사 대칭 정렬(장축=전방축 일치) &amp; 좌우 다리 소켓 Z 편차 ≤ 체고 2.0%</td>
+              <td>3종 모두 장축=<code>+Y</code> 일치, 소켓 편차 <code>0.000%</code> / <code>0.927%</code></td>
+              <td class="status-pass"><strong>PASS</strong></td>
             </tr>
             <tr>
-              <td><strong>CR_14 금속 딱정벌레</strong> (<em>Psalidognathus superbus</em>, NMNH)</td>
-              <td><code>ARCH_02</code></td>
-              <td><code>0.007000 m</code> → <code>0.007000 m</code> (<strong>0.00001%</strong>)</td>
-              <td><code>149,999 → 5,580 tris</code> (<strong>-96.3%</strong>, ≤6,000)</td>
-              <td><code>Z=0</code> · <code>+Y</code> · 2K UV✓ · <strong>Socket_Leg_L1~L3, R1~R3 (6개)</strong> (0.79s)</td>
+              <td><code>cubeSphereSeamPass</code></td>
+              <td>6면 Cube-Sphere 12개 청크 경계 고도차 = 0m &amp; 법선 불연속 &lt; 0.5°</td>
+              <td>780개 경계 버텍스 쌍 <code>dH = 0.0 m</code>, <code>dAngle = 0.000001°</code></td>
+              <td class="status-pass"><strong>PASS</strong></td>
             </tr>
             <tr>
-              <td><strong>CR_02 비단벌레 미시 표본</strong> (<em>Julodis</em> sp., NMNH)</td>
-              <td><code>ARCH_02</code></td>
-              <td><code>0.001800 m</code> → <code>0.001800 m</code> (<strong>0.00000%</strong>)</td>
-              <td><code>140,100 → 2,325 tris</code> (<strong>-98.3%</strong>, ≤2,500)</td>
-              <td><code>Z=0</code> · <code>+Y</code> · 2K UV✓ · <strong>Socket_Leg_L1~L3, R1~R3 (6개)</strong> (0.70s)</td>
+              <td><code>footIkSlipPass</code></td>
+              <td>6족 삼각 보행 + 곡면(1.5cm 줄기·90° 벽·180° 천장) Raycast 2관절 IK 미끄러짐 &lt; 0.01</td>
+              <td>디딤 발 월드 고정 <code>footSlipRatio = 0.000000</code>, 관절 길이 오차 0</td>
+              <td class="status-pass"><strong>PASS</strong></td>
+            </tr>
+            <tr>
+              <td><code>surfaceTensionPass</code></td>
+              <td>4.5mm 석순 낙수 + N6(0.2mm) 방해석 결정 + 반발계수 0.65 vs Shift 다이빙 관통</td>
+              <td>탄성 반발 <code>e = 0.6500</code> (We=0.45) / Shift 다이빙 관통 (We=130.02), 결정 160개</td>
+              <td class="status-pass"><strong>PASS</strong></td>
+            </tr>
+            <tr>
+              <td><code>fsmSymbiosisPass</code></td>
+              <td>INT_01 진딧물 5(감로 0.4mm) + 개미 2(≤4cm 요격) + 포식자 1 + [E] 수지 개통 안정화</td>
+              <td>차단 중 포식자 접근 → [E] 개통 즉시 <code>≤4.0cm</code> 요격·격퇴 및 감로 수확 루프 안정화</td>
+              <td class="status-pass"><strong>PASS</strong></td>
+            </tr>
+            <tr>
+              <td><code>vatSwarm60FpsPass</code></td>
+              <td>≤600 tris 60프레임 Nearest VAT + 최대 25,000마리 1 DC + Tier A/B/C 무팝업 스왑</td>
+              <td><code>62 tris</code> 메쉬 · Tier C <code>1 Draw Call</code> · 승격/강등 오차 <code>0.000000 mm</code></td>
+              <td class="status-pass"><strong>PASS</strong></td>
+            </tr>
+            <tr>
+              <td><code>edgeCaseCollisionPass</code></td>
+              <td>EC-01(2cm 틈 확대 관통=0) &amp; EC-02/03(15km/h 이동 생물 로컬 탑승·S&gt;0.05 자동 분리)</td>
+              <td>관통 깊이 <code>0.0 m</code> (19.988mm 정지 / 슬라이드 탈출), 로컬 슬립 <code>0.0 mm</code>, <code>S=0.0517</code> 분리</td>
+              <td class="status-pass"><strong>PASS</strong></td>
+            </tr>
+            <tr>
+              <td><code>ue5ExportReady</code></td>
+              <td><code>--target ue5</code> 실행 시 <code>+X</code> 전방·<code>+Z</code> 업 메쉬 및 <code>DA_CreatureSpec</code> cm 매니페스트 생성</td>
+              <td><code>SK_CR_08/14/02.glb</code> 3종 + <code>ue5_creature_manifest.json</code> 검증 완료</td>
+              <td class="status-pass"><strong>PASS</strong></td>
             </tr>
           </tbody>
         </table>
 
-        <h3>2. GIS 지형 수계 보정 및 바이옴 스플랫맵 무결성 (rasterio 1.5.2 / GDAL 3.12.2)</h3>
+        <h3>2. Phase 1 ~ 5 세부 아키텍처 검증 요약</h3>
         <ul class="report-list">
-          <li><strong>원천 데이터:</strong> AWS Open Data Terrain Tiles (<code>geotiff/9/453/202.tif</code> — NASA SRTM + USGS GMTED + NOAA ETOPO1 통합 16-bit 512×512 GeoTIFF, 고도 <code>-1,642m ~ +3,719m</code>, Public Domain).</li>
-          <li><strong>오프라인 수계 보정(Hydro-enforcement):</strong> SRTM 레이더 반사로 평탄화된 실제 화산호 4곳(후지 5호 등 <code>421 px</code>) 수조를 최대 <code>-20.17 m</code> 음각 복원하고, Priority-Flood + D8 유량 누적으로 추출한 주요 하천 4개 줄기의 DEM 역류 오류를 <strong><code>97건 → 0건</code></strong>으로 완전 제거.</li>
-          <li><strong>기온 체감률(<code>-0.65°C / 100m</code>) 기반 4대 바이옴 분포:</strong> 온대 들판·숲(<code>R</code> 평균 <code>40.80%</code>), 건조 화산·적색 사막(<code>G</code> 평균 <code>31.93%</code>), 고산·북극 설원(<code>B</code> 후지산 설봉 <code>0.75%</code>, 최저 <code>-2.94°C</code>), 해안·심해(<code>A</code> 스루가만 해구 <code>26.52%</code>).</li>
-          <li><strong>무결성 전수 검사:</strong> Hamilton 최대 잔여법 양자화 후 디스크 PNG 재로드 검사 결과 <strong><code>262,144 / 262,144</code> 전 픽셀 <code>R + G + B + A == 255</code> (<code>불일치 0픽셀</code>)</strong> 통과.</li>
-        </ul>
-
-        <h3>3. 다중 스케일(1.7m ~ 1.6mm) 프러스텀 및 Camera-Relative 지터(Jitter) 검증</h3>
-        <ul class="report-list">
-          <li><strong>전 노치 클리핑 0%:</strong> <code>Orbit(R=300m, Near 1.0m)</code> → <code>N1(1.70m, Near 50mm)</code> → <code>N3(3.20cm, Near 2.0mm)</code> → <code>N4(8.00mm, Near 0.40mm)</code> → <code>N5(1.60mm, Near 0.08mm)</code> 동적 Near Clip 및 <code>logarithmicDepthBuffer</code> 연동으로 전 구간 근접·원경 클리핑 없음 (<code>109~120 FPS</code>).</li>
-          <li><strong>Camera-Relative Rendering OFF (행성 원점 <code>R=300m</code> GPU Float32):</strong> 월드 좌표 약 <code>309 m</code> 구간에서 32비트 부동소수점 정밀도가 <code>1 ULP = 0.0305 mm</code>로 저하되어 <code>1.60 mm</code> 초접사 시 화면 높이 기준 <strong>약 <code>17 px</code> 단위의 극심한 버텍스 양자화 떨림</strong> 발생 확인.</li>
-          <li><strong>Camera-Relative Rendering ON (CPU Float64 카메라 원점 상대 변환):</strong> 카메라 기준 상대 좌표 차감 후 GPU에 업로드하여 유효 정밀도를 <strong><code>1 ULP = 0.23 nm</code> (<code>Jitter 0 px</code>)</strong>로 개선, 초접사 미세 공전 시에도 완벽히 매끄러운 렌더링 검증 완료.</li>
+          <li><strong>Phase 1 (에셋·지형 보정 &amp; UE5 규격):</strong> 곤충학 표본 핀 아웃라이어를 5~95% 코어 체적 기준으로 제거한 뒤 3D 복셀 반사 대칭 탐색으로 <code>Julodis(1.8mm)</code>의 90° 축 틀어짐과 소켓 비대칭을 완전 교정했습니다. 해양·호수 거리 변환 기반 해양성 수분 이류(Advection) + 지형성 운무 응결 항을 도입해 해안 급경사지의 사막 오분류를 해소(산림 우세도 <code>99.6%</code>)하고 카르스트 싱크홀 3곳·라플레시아 등 거대 식물 수직 앵커 4곳(<code>planetary_anchors.json</code>)을 추출했습니다.</li>
+          <li><strong>Phase 2 (키프레임 0개 절차적 구동 &amp; 미시 물리):</strong> <code>ARCH_01</code> 라플레시아 라멘타 돌기(Bone 0개, 버텍스 컬러 R 진폭·G 위상 GPU 파동 셰이더), <code>ARCH_02</code> 교차 삼각 보행(<code>L1+R2+L3 ↔ R1+L2+R3</code>) 해석적 코사인 법칙 2관절 IK 및 90°/180° 동굴 천장 법선 레이캐스트 접착, 4.5mm 종유석 낙수 및 <code>N6(0.2mm)</code> 삼방정계 방해석(<code>CaCO3</code>) 마름모 결정 인스턴싱을 구현했습니다.</li>
+          <li><strong>Phase 3~5 (생태 FSM · 25k GPU VAT 스톰 · 예외 회귀):</strong> 줄기 수지 장애물 제거(<code>E</code>) 전후 상태 전이 로그 자동 기록, GPU 버텍스 셰이더 내 60프레임 VAT + 토로이달 Boids 통합 연산(25,000마리 CPU 행렬 루프 0ms, 1 드로우콜) 및 근접 <code>D_rel &lt; 4m</code> 최대 15마리 무오차 승격/강등, 2cm 바위틈 <code>SphereSweep</code> 밀어내기·정지 및 이동 거대 생물 로컬 스페이스 부착/분리 회귀 검증을 완결했습니다.</li>
         </ul>
       </article>
     </main>
@@ -299,8 +284,6 @@
         #static-poc-report.webgl-collapsed {
           display: block !important;
           position: static !important;
-          opacity: 1 !important;
-          pointer-events: auto !important;
         }
         #canvas-container,
         #controls-panel {

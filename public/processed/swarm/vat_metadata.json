@@ -1,0 +1,25 @@
+{
+  "stormID": "STORM_02",
+  "species": "CR_01 Swallowtail Butterfly (Papilio xuthus)",
+  "wingspanMeters": 0.095,
+  "meshVertices": 48,
+  "meshTriangles": 62,
+  "triangleBudgetMax": 600,
+  "withinTriangleBudget": true,
+  "frameCount": 60,
+  "loopDurationSeconds": 2.0,
+  "textureDimensions": [
+    48,
+    60
+  ],
+  "textureFiltering": "NEAREST_MANDATORY",
+  "maxWingtipDisplacementMeters": 0.04995,
+  "outputs": {
+    "vatPosFloat32Bin": "public/processed/swarm/vat_butterfly_pos_f32.bin",
+    "vatPosFloat16Bin": "public/processed/swarm/vat_butterfly_pos_f16.bin",
+    "swarmMeshJson": "public/processed/swarm/swarm_butterfly_mesh.json",
+    "swarmMeshGlb": "public/processed/swarm/swarm_butterfly_low.glb"
+  },
+  "elapsedSeconds": 0.004,
+  "passed": true
+}

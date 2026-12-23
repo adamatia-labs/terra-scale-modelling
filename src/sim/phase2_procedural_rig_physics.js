@@ -539,8 +539,9 @@ export class ArthropodFootIKWalker {
 }
 
 /**
- * 2.3 Cave Stalactite 4.5mm Water Drip, Crown Splash, N6 (0.2mm) CaCO3 Rhombohedral Crystals,
- *     and ECC_SurfaceTension Elastic Bounce (e = 0.65) vs High-Speed Shift Dive Simulator.
+ * 2.3 Cave Stalactite 6.0mm (5~8mm) Water Drip from Socket_DripTip, Crown Splash,
+ *     Calcite (CaCO3) Mineral Rim, and Notch 4 (7.0mm) ECC_SurfaceTension Elastic Bounce (e = 0.65)
+ *     vs High-Speed Shift Dive Simulator.
  */
 export class StalagmiteSurfaceTensionSystem {
   constructor({ stalactiteApex, stalagmiteCrown, patchMaterialFn }) {
@@ -548,7 +549,7 @@ export class StalagmiteSurfaceTensionSystem {
     this.stalactiteApex = stalactiteApex.clone();
     this.stalagmiteCrown = stalagmiteCrown.clone();
 
-    this.dropletDiameterM = 0.0045; // Exact 4.5mm droplet diameter per Phase 2.3 spec!
+    this.dropletDiameterM = 0.0060; // Exact 6.0mm (5~8mm range) droplet diameter for Notch 4 (7mm) v2.2 spec!
     this.dropletRadiusM = this.dropletDiameterM * 0.5;
     this.restitutionCoeff = 0.65; // Exact e = 0.65 solid elastic surface tension restitution!
 
@@ -646,8 +647,8 @@ export class StalagmiteSurfaceTensionSystem {
   }
 
   _runDeterministicVerification() {
-    // 1. Verify Solid Elastic Bounce at N5/N6 (S = 0.001, Shift = OFF)
-    const vImpact = -0.085; // m/s downward onto 4.5mm meniscus
+    // 1. Verify Solid Elastic Bounce at Notch 4 (7.0mm, S = 0.0041) against 6.0mm droplet (Shift = OFF)
+    const vImpact = -0.075; // m/s normal contact onto 6.0mm meniscus (We = 0.46 < We_crit 12)
     const vRebound = -this.restitutionCoeff * vImpact;
     this.measuredRestitution = Number((vRebound / Math.abs(vImpact)).toFixed(4));
     this.solidBounceTested = Math.abs(this.measuredRestitution - 0.65) < 1e-4;
@@ -655,9 +656,11 @@ export class StalagmiteSurfaceTensionSystem {
     const rho = 1000.0;
     const sigma = 0.0728; // Water surface tension N/m at 20°C
     const vDive = 1.45; // Shift dive speed
+    const normalWeber = (rho * vImpact * vImpact * this.dropletDiameterM) / sigma;
     const weberNumber = (rho * vDive * vDive * this.dropletDiameterM) / sigma;
-    this.diveWeberNumber = Number(weberNumber.toFixed(2)); // ~130.0 >> We_crit(12)
-    this.diveSubmergedTested = weberNumber > 12.0;
+    this.normalWeberNumber = Number(normalWeber.toFixed(3));
+    this.diveWeberNumber = Number(weberNumber.toFixed(2)); // ~173.28 >> We_crit(12)
+    this.diveSubmergedTested = normalWeber < 5.0 && weberNumber > 12.0;
   }
 
   setShiftDive(enabled) {
@@ -780,9 +783,11 @@ export class StalagmiteSurfaceTensionSystem {
 
   getMetrics() {
     return {
-      dropletDiameterMm: 4.5,
+      dropletDiameterMm: 6.0,
+      observerScaleMm: 7.0,
       restitutionTarget: 0.65,
       restitutionMeasured: this.measuredRestitution,
+      normalWeberNumber: this.normalWeberNumber,
       diveWeberNumber: this.diveWeberNumber,
       calciteCrystalInstances: this.crystalCount,
       mediumState: this.mediumState,

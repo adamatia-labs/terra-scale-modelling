@@ -1,22 +1,24 @@
 #!/usr/bin/env python3
 """
-Step 1 — Stateless Multi-Source Streaming Harvester & Entrance License/Quality Gates
-(`scripts/harvest_sources.py`)
+Step 1 — MVP 3-Biome (15+ Real Scan Specimens) Stateless Streaming Harvester & License/Quality Gates
+(`scripts/harvest_sources.py` — Factory v2.2)
 
-  - Reads declarative queries from `config/harvest_queries.yaml` and deduplication hashes from
-    `config/harvest_ledger.json`.
-  - Streams all external open-science & photogrammetry scans strictly into `/tmp/terra_factory/raw_inbox/`
+  - Reads declarative MVP queries (`BM_01_TEMPERATE_FOREST`, `BM_07_KARST_CAVE`, `BM_09_WATERLILY_WETLAND`)
+    from `config/harvest_queries.yaml` (`schemaVersion: "2.2.0"`) and SHA-256 hashes from `config/harvest_ledger.json`.
+  - 100% Real 3D Scans Only (zero procedural/synthetic shape generation; `.cif` procedural polyhedra retired).
+  - Streams all external museum, academic, and photogrammetry scans strictly into `/tmp/terra_factory/raw_inbox/`
     (NEVER writing binaries into the Git working tree):
       1) Poly Haven REST Connector (`https://api.polyhaven.com`) — glTF + PBR + 16-bit `_H` displacement
       2) Smithsonian Open Access 3D Connector (`3d-api.si.edu` / `api.si.edu` with optional `SI_API_KEY`)
-      3) Zenodo Academic Open Science Connector (`https://zenodo.org/api/records`) — Micro-CT surface meshes
-      4) Crystallography Open Database (COD) Connector (`crystallography.net/cod` + official Granada COD mirror) — `.cif`
-      5) Sketchfab API v3 Connector (optional `SKETCHFAB_API_TOKEN`, `downloadable=true & licenses=cc0,by`)
-      6) Remote Commercial Cloud Watch Inbox (`scripts/cloud_inbox_connector.py` — Google Drive / S3·R2)
-      7) AWS Open Data GIS Elevation & Bathymetry GeoTIFF (`SRTM + GMTED + ETOPO1`)
+      3) Zenodo Academic & Museum Scan Connector (`https://zenodo.org/api/records`) — `CC0` / `CC-BY-4.0`
+         photogrammetry (`scAnt`, Watt Institution, Kraków/Małopolska Museum mineral clusters & stalactites) & Micro-CT
+      4) MorphoSource & Sketchfab API v3 Connectors (optional `MORPHOSOURCE_API_KEY` / `SKETCHFAB_API_TOKEN`,
+         `downloadable=true & licenses=cc0,by`)
+      5) Remote Commercial Cloud Watch Inbox (`scripts/cloud_inbox_connector.py` — Google Drive / S3·R2)
+      6) AWS Open Data GIS Elevation & Bathymetry GeoTIFF (`SRTM + GMTED + ETOPO1`)
   - Enforces Entrance `License Gate` (immediate purge of `NC`, `ND`, or unspecified licenses) and
-    `Quality Gate` (`trimesh` pre-flight check rejecting 0-vertex, >35% zero-area triangles, severe
-    non-manifold, or photogrammetry assets missing UV / baseColor).
+    `Quality Gate` (`trimesh` / Draco glTF pre-flight check rejecting 0-vertex, >35% zero-area triangles,
+    severe non-manifold, or photogrammetry assets missing UV / baseColor).
   - Auto-updates `config/harvest_ledger.json` (hashes/metadata only) and `CREDITS.md`.
 """
 
@@ -26,8 +28,6 @@ import argparse
 import hashlib
 import json
 import os
-import re
-import ssl
 import subprocess
 import time
 import urllib.parse
@@ -36,6 +36,7 @@ import zipfile
 from pathlib import Path
 
 import numpy as np
+from PIL import Image
 import trimesh
 import yaml
 
@@ -46,7 +47,7 @@ QUERIES_YAML_PATH = PROJECT_ROOT / "config" / "harvest_queries.yaml"
 LEDGER_JSON_PATH = PROJECT_ROOT / "config" / "harvest_ledger.json"
 CREDITS_MD_PATH = PROJECT_ROOT / "CREDITS.md"
 
-USER_AGENT = "TerraScaleSpecimenFactory/2.1 (+https://github.com/adamatia-labs/terra-scale-modelling)"
+USER_AGENT = "TerraScaleSpecimenFactory/2.2 (+https://github.com/adamatia-labs/terra-scale-modelling)"
 STREAM_CHUNK_BYTES = 1024 * 1024
 
 ALLOWED_LICENSES_CANONICAL = {
@@ -58,19 +59,12 @@ ALLOWED_LICENSES_CANONICAL = {
     "FAB_COMMERCIAL_CLOUD",
 }
 
-COD_MIRRORS = [
-    "http://qiserver.ugr.es/cod",
-    "https://www.crystallography.net/cod",
-    "http://www.crystallography.net/cod",
-]
-
 
 def normalize_license_id(raw_lic: str | None) -> tuple[str, bool]:
     """Normalize arbitrary upstream license strings and enforce strict commercial-safe allowlist."""
     if not raw_lic:
         return "UNSPECIFIED", False
     s = raw_lic.strip().upper().replace("_", "-").replace(" ", "-")
-    # Immediate block on Non-Commercial (NC), No-Derivatives (ND), or ShareAlike copyleft restrictions if non-approved
     if "-NC" in s or "NONCOMMERCIAL" in s or "NON-COMMERCIAL" in s or "-ND" in s or "NODERIV" in s:
         return s, False
     if s in {"CC0", "CC0-1.0", "CC-ZERO", "PUBLIC-DOMAIN", "PUBLICDOMAIN", "PDM-1.0"}:
@@ -104,16 +98,16 @@ def stream_download_sha256(
     url: str,
     dest: Path,
     headers: dict[str, str] | None = None,
-    timeout: float = 90.0,
+    timeout: float = 95.0,
     expected_sha256: str | None = None,
 ) -> tuple[str, int, bool]:
     """
     Stream HTTP resource to ephemeral `/tmp/terra_factory/raw_inbox/...` in 1 MiB chunks.
     Reuses existing ephemeral file if its SHA-256 already matches `expected_sha256`.
     """
-    if expected_sha256 and dest.exists() and dest.stat().st_size > 0:
+    if dest.exists() and dest.stat().st_size > 0:
         cur_sha = hashlib.sha256(dest.read_bytes()).hexdigest()
-        if cur_sha == expected_sha256:
+        if expected_sha256 is None or cur_sha == expected_sha256:
             return cur_sha, dest.stat().st_size, True
 
     dest.parent.mkdir(parents=True, exist_ok=True)
@@ -127,11 +121,7 @@ def stream_download_sha256(
             h = hashlib.sha256()
             total = 0
             req = urllib.request.Request(url, headers=hdrs)
-            ctx = None
-            if url.startswith("https://www.crystallography.net"):
-                ctx = ssl.create_default_context()
-                ctx.maximum_version = ssl.TLSVersion.TLSv1_2
-            with urllib.request.urlopen(req, timeout=timeout, context=ctx) as resp, dest.open("wb") as out:
+            with urllib.request.urlopen(req, timeout=timeout) as resp, dest.open("wb") as out:
                 while True:
                     chunk = resp.read(STREAM_CHUNK_BYTES)
                     if not chunk:
@@ -201,7 +191,7 @@ def evaluate_mesh_quality_gate(
     companion_textures: list[Path] | None = None,
 ) -> tuple[bool, dict]:
     """
-    Step 1.3 Quality Gate:
+    Step 1.2 Quality Gate:
       - Rejects 0-vertex / 0-face meshes
       - Rejects excessive zero-area / degenerate triangles (> 35%)
       - Rejects severely corrupted non-manifold geometry
@@ -239,7 +229,6 @@ def evaluate_mesh_quality_gate(
         if f_cnt > 0:
             areas = geom.area_faces
             degenerate_faces += int(np.count_nonzero(areas <= 1e-16))
-            # Check edge manifoldness (edges shared by >2 faces indicate non-manifold junctions)
             edges_sorted = np.sort(geom.edges, axis=1)
             _, counts = np.unique(edges_sorted, axis=0, return_counts=True)
             total_edges += int(len(counts))
@@ -252,8 +241,12 @@ def evaluate_mesh_quality_gate(
                 has_uv = True
             mat = getattr(vis, "material", None)
             if mat is not None:
-                base_tex = getattr(mat, "baseColorTexture", None) or getattr(mat, "image", None)
-                base_fac = getattr(mat, "baseColorFactor", None) or getattr(mat, "main_color", None)
+                base_tex = getattr(mat, "baseColorTexture", None)
+                if base_tex is None:
+                    base_tex = getattr(mat, "image", None)
+                base_fac = getattr(mat, "baseColorFactor", None)
+                if base_fac is None:
+                    base_fac = getattr(mat, "main_color", None)
                 if base_tex is not None or base_fac is not None:
                     has_base_color = True
 
@@ -291,22 +284,12 @@ def evaluate_mesh_quality_gate(
     }
 
 
-def evaluate_cif_quality_gate(cif_path: Path) -> tuple[bool, dict]:
-    text = cif_path.read_text(encoding="utf-8", errors="replace")
-    has_cell = "_cell_length_a" in text and "_cell_angle_alpha" in text
-    has_formula = ("_chemical_formula_sum" in text) or ("_chemical_formula_structural" in text)
-    if not (has_cell and has_formula):
-        return False, {"reason": "INVALID_CIF_UNIT_CELL_OR_FORMULA"}
-    return True, {"format": "CIF_XRAY_DIFFRACTION", "bytes": len(text)}
-
-
 def harvest_polyhaven_model(query: dict, raw_inbox: Path, ledger_entries: dict) -> dict:
     asset_id = query["polyhavenAssetId"]
     res = query.get("polyhavenResolution", "1k")
     info = http_get_json(f"https://api.polyhaven.com/info/{urllib.parse.quote(asset_id)}")
     files = http_get_json(f"https://api.polyhaven.com/files/{urllib.parse.quote(asset_id)}")
 
-    # Poly Haven assets are 100% CC0 Public Domain (license=0 in Poly Haven API)
     raw_lic = "CC0-1.0" if info.get("license") in (0, "CC0", None) else str(info.get("license"))
     authors = ", ".join((info.get("authors") or {}).keys()) or "Poly Haven Contributors"
 
@@ -328,7 +311,6 @@ def harvest_polyhaven_model(query: dict, raw_inbox: Path, ledger_entries: dict) 
         if inc_dest.suffix.lower() in {".jpg", ".jpeg", ".png", ".exr"}:
             companion_textures.append(inc_dest)
 
-    # Stream genuine 16-bit Displacement (`_H`) heightmap from Poly Haven (`Displacement -> 1k -> png`)
     disp_path: Path | None = None
     disp_source_files = files
     if "Displacement" not in disp_source_files and query.get("displacementSurfaceId"):
@@ -343,6 +325,20 @@ def harvest_polyhaven_model(query: dict, raw_inbox: Path, ledger_entries: dict) 
         disp_path = asset_dir / f"{asset_id}_H.{d_fmt}"
         _, d_bytes, _ = stream_download_sha256(d_meta["url"], disp_path)
         total_bytes += d_bytes
+        # If upstream model packs an 8-bit preview PNG in Displacement, upgrade to genuine 16-bit surface `_H`
+        if disp_path.exists() and query.get("displacementSurfaceId"):
+            arr_h = np.asarray(Image.open(disp_path))
+            if arr_h.dtype == np.uint8:
+                disp_path.unlink(missing_ok=True)
+                surf_files = http_get_json(
+                    f"https://api.polyhaven.com/files/{urllib.parse.quote(query['displacementSurfaceId'])}"
+                )
+                if "Displacement" in surf_files:
+                    st = surf_files["Displacement"]
+                    sr = "1k" if "1k" in st else next(iter(st.keys()))
+                    sf = "png" if "png" in st[sr] else next(iter(st[sr].keys()))
+                    _, d2_bytes, _ = stream_download_sha256(st[sr][sf]["url"], disp_path)
+                    total_bytes += d2_bytes
 
     return {
         "localRawPath": str(gltf_dest),
@@ -400,15 +396,17 @@ def harvest_zenodo_record(query: dict, raw_inbox: Path, ledger_entries: dict) ->
 
     target_key = query.get("zenodoFileKey")
     chosen_file = None
-    for f in rec.get("files") or []:
-        if target_key and f.get("key") == target_key:
-            chosen_file = f
-            break
-        if not target_key and any(
-            str(f.get("key", "")).lower().endswith(ext) for ext in (".ply", ".stl", ".obj", ".glb")
-        ):
-            chosen_file = f
-            break
+    files_list = rec.get("files") or []
+    if target_key:
+        for f in files_list:
+            if f.get("key") == target_key:
+                chosen_file = f
+                break
+    if not chosen_file:
+        for f in files_list:
+            if any(str(f.get("key", "")).lower().endswith(ext) for ext in (".glb", ".ply", ".stl", ".obj")):
+                chosen_file = f
+                break
 
     if not chosen_file:
         raise RuntimeError(f"No matching 3D surface mesh found in Zenodo record {rec_id}")
@@ -431,36 +429,6 @@ def harvest_zenodo_record(query: dict, raw_inbox: Path, ledger_entries: dict) ->
         "bytesDownloaded": nbytes,
         "ephemeralCacheReused": reused,
     }
-
-
-def harvest_cod_cif(query: dict, raw_inbox: Path, ledger_entries: dict) -> dict:
-    cod_id = str(query["codId"])
-    dest = raw_inbox / "cod" / f"cod_{cod_id}.cif"
-    prev_sha = (ledger_entries.get(query["specimenId"]) or {}).get("sha256")
-
-    last_err: Exception | None = None
-    for base in COD_MIRRORS:
-        url = f"{base}/{cod_id}.cif"
-        try:
-            sha_hex, nbytes, reused = stream_download_sha256(
-                url, dest, timeout=18.0, expected_sha256=prev_sha
-            )
-            return {
-                "localRawPath": str(dest),
-                "heightMap16BitRawPath": None,
-                "companionTextures": [],
-                "sourceFormat": "cif",
-                "sourceUrl": f"https://www.crystallography.net/cod/{cod_id}.cif",
-                "rawLicense": "CC0-1.0",
-                "attribution": f"Crystallography Open Database (COD ID {cod_id}, X-Ray Diffraction Public Domain CC0)",
-                "sha256": sha_hex,
-                "bytesDownloaded": nbytes,
-                "ephemeralCacheReused": reused,
-            }
-        except Exception as exc:
-            last_err = exc
-            continue
-    raise RuntimeError(f"All COD mirrors failed for {cod_id}: {last_err}")
 
 
 def harvest_optional_sketchfab(queries: list[dict], raw_inbox: Path) -> dict:
@@ -506,6 +474,7 @@ def harvest_optional_sketchfab(queries: list[dict], raw_inbox: Path) -> dict:
                 {
                     "specimenId": f"SP_SKETCHFAB_{uid[:8].upper()}",
                     "code": f"SF_{uid[:4].upper()}",
+                    "mvpBiomeId": sq.get("mvpBiomeId", "BM_01_TEMPERATE_FOREST"),
                     "domain": sq.get("domain", "FLORA"),
                     "archetype": sq.get("archetype", "STATIC_NANITE_SPECIMEN"),
                     "provider": "sketchfab_v3",
@@ -517,6 +486,54 @@ def harvest_optional_sketchfab(queries: list[dict], raw_inbox: Path) -> dict:
                     "sourceUrl": model.get("viewerUrl", f"https://sketchfab.com/3d-models/{uid}"),
                     "rawLicense": "CC0-1.0" if "CC0" in lic_slug else "CC-BY-4.0",
                     "attribution": f"Sketchfab ({(model.get('user') or {}).get('displayName', 'Author')}) — {model.get('name', uid)}",
+                    "sha256": sha_hex,
+                    "bytesDownloaded": nbytes,
+                }
+            )
+    return {"status": "ACTIVE", "ingested": ingested}
+
+
+def harvest_optional_morphosource(queries: list[dict], raw_inbox: Path) -> dict:
+    api_key = os.environ.get("MORPHOSOURCE_API_KEY", "").strip()
+    if not api_key:
+        return {
+            "status": "SKIPPED_NO_SECRET",
+            "message": "MORPHOSOURCE_API_KEY not set; skipping optional MorphoSource CT/mesh connector.",
+            "ingested": [],
+        }
+
+    ingested = []
+    hdr = {"Authorization": f"Bearer {api_key}"}
+    for mq in queries:
+        params = urllib.parse.urlencode({"locale": "en", "q": mq["query"], "per_page": mq.get("maxResults", 1)})
+        try:
+            res = http_get_json(f"https://www.morphosource.org/api/media?{params}", headers=hdr)
+        except Exception as exc:
+            return {"status": f"SKIPPED_API_UNREACHABLE ({exc})", "ingested": []}
+        for item in (res.get("response", {}).get("media") or [])[: mq.get("maxResults", 1)]:
+            lic_str = str(item.get("rights") or "")
+            norm_lic, ok = normalize_license_id(lic_str)
+            dl_url = item.get("download_url")
+            if not ok or not dl_url:
+                continue
+            mid = str(item.get("id", "ms"))
+            dest = raw_inbox / "morphosource" / f"ms_{mid}.stl"
+            sha_hex, nbytes, _ = stream_download_sha256(dl_url, dest, headers=hdr)
+            ingested.append(
+                {
+                    "specimenId": f"SP_MORPHOSOURCE_{mid.upper()}",
+                    "code": f"MS_{mid[:6].upper()}",
+                    "mvpBiomeId": mq.get("mvpBiomeId", "BM_09_WATERLILY_WETLAND"),
+                    "domain": mq.get("domain", "FAUNA"),
+                    "archetype": mq.get("archetype", "ARCH_04_HERO_SCAN"),
+                    "provider": "morphosource_rest",
+                    "taxonOrMineralQuery": mq["query"],
+                    "targetExtentMeters": float(mq.get("targetExtentMeters", 0.035)),
+                    "localRawPath": str(dest),
+                    "sourceFormat": "stl",
+                    "sourceUrl": f"https://www.morphosource.org/concern/media/{mid}",
+                    "rawLicense": norm_lic,
+                    "attribution": f"MorphoSource Media {mid} ({norm_lic})",
                     "sha256": sha_hex,
                     "bytesDownloaded": nbytes,
                 }
@@ -539,7 +556,6 @@ def run_quarantine_gate_self_tests(probes: list[dict], raw_inbox: Path) -> list[
         tmp_file = probe_dir / f"{pid}.obj"
 
         if not lic_ok:
-            # Must reject BEFORE retaining any file!
             tmp_file.unlink(missing_ok=True)
             results.append(
                 {
@@ -622,23 +638,24 @@ def audit_git_zero_large_binaries(project_root: Path, max_bytes: int = 2 * 1024 
 
 def write_credits_md(accepted_specimens: list[dict], gis_records: list[dict]) -> None:
     lines = [
-        "# 📜 CREDITS & Open Scientific / Scan Data Attribution (`v2.1 Stateless Factory`)",
+        "# 📜 CREDITS & Open Scientific / Museum 3D Scan Attribution (`v2.2 Stateless Factory`)",
         "",
-        "본 프로젝트(`TERRA SCALE — Stateless Cloud Specimen Factory v2.1`)는 수작업·임의 절차적 조형을 배제하고,",
-        "상업적 이용이 허용된(`CC0-1.0`, `Public Domain`, `CC-BY-4.0`, `FAB_COMMERCIAL_CLOUD`) 학술·박물관·포토그래메트리",
-        "실측 원천 데이터만 런타임 임시 컨테이너(`/tmp/terra_factory/`)로 스트리밍 수집·검증하여 사용합니다.",
+        "본 프로젝트(`TERRA SCALE — Stateless Cloud Specimen Factory v2.2 — 4-Stage Scale & MVP 15-Specimen Edition`)는",
+        "수작업·임의 절차적 조형을 배제하고, 상업적 이용이 허용된(`CC0-1.0`, `Public Domain`, `CC-BY-4.0`, `FAB_COMMERCIAL_CLOUD`)",
+        "실제 박물관·학술·포토그래메트리 3D 스캔 원천 데이터만 런타임 임시 컨테이너(`/tmp/terra_factory/`)로 스트리밍 수집·검증하여 사용합니다.",
         "",
-        "| ID | 도메인 | 표본/데이터명 | 라이선스 | 출처 및 저작자 | 원천 SHA-256 (앞 16자리) |",
-        "| --- | --- | --- | --- | --- | --- |",
+        "| ID | MVP 바이옴 | 도메인 | 표본/데이터명 | 라이선스 | 출처 및 저작자 | 원천 SHA-256 (앞 16자리) |",
+        "| --- | --- | --- | --- | --- | --- | --- |",
     ]
     for s in accepted_specimens:
         lines.append(
-            f"| `{s['specimenId']}` | `{s['domain']}` | {s.get('commonNameKR', s['specimenId'])} | "
-            f"`{s['license']}` | [{s['attribution']}]({s['sourceUrl']}) | `{s['sha256'][:16]}` |"
+            f"| `{s['specimenId']}` | `{s.get('mvpBiomeId', 'BM_01')}` | `{s['domain']}` | "
+            f"{s.get('commonNameKR', s['specimenId'])} | `{s['license']}` | "
+            f"[{s['attribution']}]({s['sourceUrl']}) | `{s['sha256'][:16]}` |"
         )
     for g in gis_records:
         lines.append(
-            f"| `{g['regionId']}` | `TERRAIN_GIS` | {g['title']} | "
+            f"| `{g['regionId']}` | `PLANETARY_CUBE_SPHERE` | `TERRAIN_GIS` | {g['title']} | "
             f"`{g['license']}` | [{g['attribution']}]({g['sourceUrl']}) | `{g['sha256'][:16]}` |"
         )
     lines.append("")
@@ -646,7 +663,7 @@ def write_credits_md(accepted_specimens: list[dict], gis_records: list[dict]) ->
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="TERRA SCALE v2.1 Stateless Multi-Source Harvester")
+    parser = argparse.ArgumentParser(description="TERRA SCALE v2.2 Stateless Multi-Source Real-Scan Harvester")
     parser.add_argument(
         "--factory-root",
         default=os.environ.get("TERRA_FACTORY_TMP", "/tmp/terra_factory"),
@@ -655,7 +672,7 @@ def main() -> None:
     parser.add_argument(
         "--query-filter",
         default="",
-        help="Optional substring filter on specimenId or domain (for workflow_dispatch)",
+        help="Optional substring filter on specimenId, mvpBiomeId, or domain (for workflow_dispatch)",
     )
     args = parser.parse_args()
 
@@ -670,9 +687,12 @@ def main() -> None:
     ledger = (
         json.loads(LEDGER_JSON_PATH.read_text(encoding="utf-8"))
         if LEDGER_JSON_PATH.exists()
-        else {"schemaVersion": "2.1.0", "entries": {}}
+        else {"schemaVersion": "2.2.0", "entries": {}}
     )
-    ledger_entries: dict = ledger.setdefault("entries", {})
+    prev_ledger_entries: dict = dict(ledger.get("entries") or {})
+    ledger["schemaVersion"] = "2.2.0"
+    ledger_entries: dict = {}
+    ledger["entries"] = ledger_entries
     known_hashes_in_batch: set[str] = set()
 
     accepted_specimens: list[dict] = []
@@ -686,7 +706,7 @@ def main() -> None:
             rejected_records.append({"id": gq["regionId"], "gate": "LICENSE_GATE", "license": norm_lic})
             continue
         tif_dest = raw_inbox / "terrain" / f"{gq['regionId']}.tif"
-        prev_sha = (ledger_entries.get(gq["regionId"]) or {}).get("sha256")
+        prev_sha = (prev_ledger_entries.get(gq["regionId"]) or {}).get("sha256")
         sha_hex, nbytes, reused = stream_download_sha256(gq["sourceUrl"], tif_dest, expected_sha256=prev_sha)
         gis_entry = {
             **gq,
@@ -707,26 +727,28 @@ def main() -> None:
         }
         print(f"[harvest:GIS] {gq['regionId']} ({nbytes / 1024:.1f} KiB, lic={norm_lic}, sha={sha_hex[:12]})")
 
-    # 2. Stream Declarative Multi-Source Specimens
+    # 2. Stream Declarative MVP 3-Biome Real 3D Scan Specimens
     q_filter = args.query_filter.strip().upper()
     for sq in cfg.get("specimenQueries", []):
         sid = sq["specimenId"]
-        if q_filter and (q_filter not in sid.upper() and q_filter not in sq.get("domain", "").upper()):
-            # Always retain CR_08, CR_14, CR_02 core simulation trio even under custom filter
+        biome_id = sq.get("mvpBiomeId", "")
+        if q_filter and (
+            q_filter not in sid.upper()
+            and q_filter not in sq.get("domain", "").upper()
+            and q_filter not in biome_id.upper()
+        ):
             if not sq.get("legacyAliasId"):
                 continue
 
         provider = sq["provider"]
         if provider == "polyhaven_rest":
-            dl = harvest_polyhaven_model(sq, raw_inbox, ledger_entries)
+            dl = harvest_polyhaven_model(sq, raw_inbox, prev_ledger_entries)
         elif provider == "smithsonian_3d":
-            dl = harvest_smithsonian_scan(sq, raw_inbox, ledger_entries)
+            dl = harvest_smithsonian_scan(sq, raw_inbox, prev_ledger_entries)
         elif provider == "zenodo_rest":
-            dl = harvest_zenodo_record(sq, raw_inbox, ledger_entries)
-        elif provider == "cod_cif":
-            dl = harvest_cod_cif(sq, raw_inbox, ledger_entries)
+            dl = harvest_zenodo_record(sq, raw_inbox, prev_ledger_entries)
         else:
-            raise ValueError(f"Unknown provider: {provider}")
+            raise ValueError(f"Unknown real-scan provider: {provider}")
 
         # Entrance Gate A: License Gate
         norm_lic, lic_ok = normalize_license_id(dl["rawLicense"])
@@ -757,15 +779,12 @@ def main() -> None:
             )
             continue
 
-        # Entrance Gate B: Quality Gate
-        if dl["sourceFormat"] == "cif":
-            q_ok, q_metrics = evaluate_cif_quality_gate(raw_path)
-        else:
-            q_ok, q_metrics = evaluate_mesh_quality_gate(
-                raw_path,
-                require_photogrammetry_uv_albedo=bool(sq.get("requirePhotogrammetryUVAndAlbedo", False)),
-                companion_textures=dl.get("companionTextures"),
-            )
+        # Entrance Gate B: Real-Scan 3D Mesh Quality Gate
+        q_ok, q_metrics = evaluate_mesh_quality_gate(
+            raw_path,
+            require_photogrammetry_uv_albedo=bool(sq.get("requirePhotogrammetryUVAndAlbedo", False)),
+            companion_textures=dl.get("companionTextures"),
+        )
 
         if not q_ok:
             raw_path.unlink(missing_ok=True)
@@ -795,6 +814,7 @@ def main() -> None:
         }
         accepted_specimens.append(merged)
         ledger_entries[sid] = {
+            "mvpBiomeId": sq.get("mvpBiomeId", "BM_01_TEMPERATE_FOREST"),
             "domain": sq["domain"],
             "provider": provider,
             "license": norm_lic,
@@ -803,21 +823,22 @@ def main() -> None:
             "sourceUrl": dl["sourceUrl"],
         }
         print(
-            f"[harvest:{provider}] {sid} -> {dl['bytesDownloaded'] / 1024:.1f} KiB | "
+            f"[harvest:{provider}] {sid} ({sq.get('mvpBiomeId')}) -> {dl['bytesDownloaded'] / 1024:.1f} KiB | "
             f"lic={norm_lic} | sha={dl['sha256'][:12]} | PASS"
         )
 
-    # 3. Optional Sketchfab API v3 & Remote Cloud Watch Inbox (Google Drive / S3·R2)
+    # 3. Optional MorphoSource / Sketchfab API v3 & Remote Cloud Watch Inbox (Google Drive / S3·R2)
+    morphosource_res = harvest_optional_morphosource(cfg.get("optionalMorphoSourceQueries", []), raw_inbox)
     sketchfab_res = harvest_optional_sketchfab(cfg.get("optionalSketchfabQueries", []), raw_inbox)
-    for sf_item in sketchfab_res.get("ingested", []):
-        norm_lic, lic_ok = normalize_license_id(sf_item["rawLicense"])
-        if lic_ok and sf_item["sha256"] not in known_hashes_in_batch:
-            q_ok, q_m = evaluate_mesh_quality_gate(Path(sf_item["localRawPath"]), True)
+    for opt_item in morphosource_res.get("ingested", []) + sketchfab_res.get("ingested", []):
+        norm_lic, lic_ok = normalize_license_id(opt_item["rawLicense"])
+        if lic_ok and opt_item["sha256"] not in known_hashes_in_batch:
+            q_ok, q_m = evaluate_mesh_quality_gate(Path(opt_item["localRawPath"]), False)
             if q_ok:
-                known_hashes_in_batch.add(sf_item["sha256"])
-                sf_item["license"] = norm_lic
-                sf_item["qualityGateMetrics"] = q_m
-                accepted_specimens.append(sf_item)
+                known_hashes_in_batch.add(opt_item["sha256"])
+                opt_item["license"] = norm_lic
+                opt_item["qualityGateMetrics"] = q_m
+                accepted_specimens.append(opt_item)
 
     cloud_inbox_res = ingest_cloud_watch_inbox(raw_inbox, known_hashes_in_batch)
     for ci in cloud_inbox_res.get("ingestedItems", []):
@@ -830,6 +851,7 @@ def main() -> None:
                     {
                         "specimenId": f"SP_CLOUD_{ci['id'].upper()}",
                         "code": ci["id"][:10].upper(),
+                        "mvpBiomeId": "BM_01_TEMPERATE_FOREST",
                         "domain": "MINERAL_ROCK",
                         "archetype": "STATIC_NANITE_SPECIMEN",
                         "provider": ci["provider"],
@@ -859,23 +881,29 @@ def main() -> None:
 
     quarantine_all_passed = all(t["passed"] for t in quarantine_tests)
     providers_used = sorted({s["provider"] for s in accepted_specimens})
+    biomes_covered = sorted({s.get("mvpBiomeId", "") for s in accepted_specimens if s.get("mvpBiomeId")})
+    min_expected = 15 if not q_filter else 3
+
     source_harvester_pass = (
-        len(accepted_specimens) >= 8
+        len(accepted_specimens) >= min_expected
         and len(gis_records) >= 1
-        and len(providers_used) >= 4
+        and len(providers_used) >= (3 if not q_filter else 1)
+        and (len(biomes_covered) >= 3 if not q_filter else True)
         and quarantine_all_passed
         and git_binary_audit["passed"]
         and cloud_inbox_res["passed"]
     )
 
     catalog_payload = {
-        "schemaVersion": "2.1.0",
+        "schemaVersion": "2.2.0",
         "harvestedAt": ledger["lastUpdated"],
         "ephemeralInboxPath": str(raw_inbox),
         "elapsedSeconds": round(time.perf_counter() - t0, 3),
         "acceptedSpecimenCount": len(accepted_specimens),
+        "biomesCovered": biomes_covered,
         "gisDatasetCount": len(gis_records),
         "providersActive": providers_used,
+        "optionalMorphoSourceStatus": morphosource_res["status"],
         "optionalSketchfabStatus": sketchfab_res["status"],
         "cloudWatchInboxStatus": cloud_inbox_res,
         "rejectedAndPurgedRecords": rejected_records,
@@ -893,13 +921,13 @@ def main() -> None:
 
     if not source_harvester_pass:
         raise SystemExit(
-            f"[harvest_sources] FAIL: specimens={len(accepted_specimens)}, "
+            f"[harvest_sources] FAIL: specimens={len(accepted_specimens)}, biomes={biomes_covered}, "
             f"gitClean={git_binary_audit['passed']}, quarantineTests={quarantine_all_passed}"
         )
 
     print(
-        f"[harvest_sources] PASS ({catalog_payload['elapsedSeconds']}s) | "
-        f"{len(accepted_specimens)} real specimens + {len(gis_records)} GIS GeoTIFF streamed to {raw_inbox} | "
+        f"[harvest_sources v2.2] PASS ({catalog_payload['elapsedSeconds']}s) | "
+        f"{len(accepted_specimens)} real 3D scans ({', '.join(biomes_covered)}) + {len(gis_records)} GIS GeoTIFF streamed to {raw_inbox} | "
         f"Git binaries={len(git_binary_audit['bannedBinaryFilesTracked'])} (max file {git_binary_audit['maxTrackedFileBytes']/1024:.1f} KiB < 2048 KiB)"
     )
 

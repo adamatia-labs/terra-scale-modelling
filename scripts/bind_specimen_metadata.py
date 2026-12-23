@@ -1,21 +1,20 @@
 #!/usr/bin/env python3
 """
-Step 2 — Universal Taxonomic, Mineralogical & Optical Scale Notch Binder (`scripts/bind_specimen_metadata.py`)
+Step 2 — Universal Taxonomic, Geological & 4-Stage Scale Notch Binder (`scripts/bind_specimen_metadata.py`)
+Stateless Cloud Specimen Factory v2.2 (4-Stage Scale & MVP 15-Specimen Edition)
+
   - Consumes `/tmp/terra_factory/work/harvested_catalog.json` emitted by `scripts/harvest_sources.py`.
-  - Queries real public scientific registries:
-      1) GBIF Species Match API (`https://api.gbif.org/v1/species/match`) for `FAUNA`, `FLORA`, `FUNGI_MICROBE`
-      2) Wikidata Entity Search & Claims API (`https://www.wikidata.org/w/api.php`) for multilingual common names,
-         QIDs, and mineralogical classification
-      3) COD Crystallographic CIF Parser (`_chemical_formula_sum`, `_cell_length_*`, `_cell_angle_*`, `_symmetry_*`)
-         for `MINERAL_ROCK` crystals and housing material unlock keys (`unlocksHousingMaterial`)
-  - Mathematically inverts each specimen's real physical size (`targetExtentMeters`) against the 7-tier
-    TERRA SCALE optical notch ladder (`Notch 1: 1.70m` .. `Notch 6: 0.20mm`) to derive:
-      - `[optimalNotchMin, optimalNotchMax]`
-      - `focusPriorityTier` (`1`: Dynamic Fauna, `2`: Special Organism/Crystal/Micro-Phenomenon,
-        `3`: Unrecorded Static Flora/Rock, `4`: Discovered Static Background)
-      - `silenceAfterDiscovery` (`true` for static flora, bark, rocks, and static mineral outcrops)
-      - `hasMicroGlintHint` (`true` for micro-scale specimens `<= 5.0 mm` or crystalline mineral facets)
-  - Emits `specimen_manifest.json` (`schemaVersion: "2.1.0"`).
+  - Queries live public scientific registries:
+      1) GBIF Species Match API (`https://api.gbif.org/v1/species/match`) for `FAUNA`, `FLORA`, `FUNGI`
+      2) Wikidata Entity Search & Claims API (`https://www.wikidata.org/w/api.php`) for multilingual names,
+         QIDs, geological mineral classifications, and housing material unlock keys (`unlocksHousingMaterial`)
+  - Maps every specimen (`targetExtentMeters`: `0.004m ~ 15.0m`) onto the unified 4-Stage Ground Scale System:
+      - `Notch 1`: `1.70 m` (`S = 1.0000`, Human macro explorer)
+      - `Notch 2`: `0.18 m` (`S = 0.1059`, `18 cm` Butterfly / Fern / Waterlily flower)
+      - `Notch 3`: `0.035 m` (`S = 0.0206`, `3.5 cm` Tree frog / Bioluminescent mushroom / Mineral crystal cluster)
+      - `Notch 4`: `0.007 m` (`S = 0.0041`, `7.0 mm` Carpenter ant / Ladybug / Haircap moss / 6mm Water droplet
+        + `1.0x ~ 2.5x` RMB optical zoom)
+  - Emits `specimen_manifest.json` (`schemaVersion: "2.2.0"`).
 """
 
 from __future__ import annotations
@@ -23,22 +22,26 @@ from __future__ import annotations
 import argparse
 import json
 import os
-import re
 import time
 import urllib.parse
 import urllib.request
 from pathlib import Path
 
-USER_AGENT = "TerraScaleSpecimenFactory/2.1 (+https://github.com/adamatia-labs/terra-scale-modelling)"
+USER_AGENT = "TerraScaleSpecimenFactory/2.2 (+https://github.com/adamatia-labs/terra-scale-modelling)"
 
-# TERRA SCALE 6 Playable Explorer Notches (Eye-height reference scale in meters)
-NOTCH_EYE_METERS: dict[int, float] = {
-    1: 1.7000,   # N1: 1.70 m (Human explorer macro)
-    2: 0.1600,   # N2: 16.0 cm (Sub-shrub / butterfly / coral)
-    3: 0.0320,   # N3: 3.20 cm (Stem / bark / moss)
-    4: 0.0080,   # N4: 8.00 mm (Meso insect / ant / beetle)
-    5: 0.0016,   # N5: 1.60 mm (Micro arthropod / sand grain / foraminifera)
-    6: 0.0002,   # N6: 0.20 mm (Calcite rhombohedron / micro-crystal lattice)
+# Unified v2.2 4-Stage Ground Scale System (`0.2mm` microbial regime retired; +15km Globe separated to `M` orbit mode)
+NOTCH_4STAGE_METERS: dict[int, float] = {
+    1: 1.700,   # Notch 1: 1.70 m  (S = 1.0000)
+    2: 0.180,   # Notch 2: 18.0 cm (S = 0.1059)
+    3: 0.035,   # Notch 3: 3.50 cm (S = 0.0206)
+    4: 0.007,   # Notch 4: 7.00 mm (S = 0.0041 + 1.0x~2.5x optical zoom)
+}
+
+NOTCH_SCALE_FACTORS: dict[int, float] = {
+    1: 1.0000,
+    2: 0.1059,
+    3: 0.0206,
+    4: 0.0041,
 }
 
 KINGDOM_TO_DOMAIN = {
@@ -46,11 +49,7 @@ KINGDOM_TO_DOMAIN = {
     "metazoa": "FAUNA",
     "plantae": "FLORA",
     "viridiplantae": "FLORA",
-    "fungi": "FUNGI_MICROBE",
-    "chromista": "FUNGI_MICROBE",
-    "protozoa": "FUNGI_MICROBE",
-    "bacteria": "FUNGI_MICROBE",
-    "archaea": "FUNGI_MICROBE",
+    "fungi": "FUNGI",
 }
 
 
@@ -63,75 +62,8 @@ def _http_get_json(url: str, timeout: float = 15.0) -> dict:
         except Exception:
             if attempt == 2:
                 return {}
-            time.sleep(0.6 * (attempt + 1))
+            time.sleep(0.5 * (attempt + 1))
     return {}
-
-
-def parse_cif_crystallography(cif_path: Path) -> dict:
-    """Extract real X-ray diffraction unit-cell constants, space group, and chemical formula from a COD `.cif`."""
-    if not cif_path.exists():
-        return {}
-    text = cif_path.read_text(encoding="utf-8", errors="replace")
-
-    def _grab_float(tag: str, default: float) -> float:
-        m = re.search(rf"^{re.escape(tag)}\s+([0-9.]+)", text, flags=re.MULTILINE)
-        return float(m.group(1)) if m else default
-
-    def _grab_str(tag: str) -> str:
-        m = re.search(rf"^{re.escape(tag)}\s+['\"]?([^'\"\r\n]+)['\"]?", text, flags=re.MULTILINE)
-        return m.group(1).strip() if m else ""
-
-    raw_formula = _grab_str("_chemical_formula_sum") or _grab_str("_chemical_formula_structural")
-    compact_formula = re.sub(r"\s+", "", raw_formula)
-    # Normalize common alphabetical Hill formulas (e.g. 'CCaO3' -> 'CaCO3', 'O2Si' -> 'SiO2', 'Mg2O4Si' -> 'Mg2SiO4')
-    hill_map = {
-        "CCaO3": "CaCO3",
-        "CaCO3": "CaCO3",
-        "O2Si": "SiO2",
-        "SiO2": "SiO2",
-        "Mg2O4Si": "Mg2SiO4",
-        "Mg2SiO4": "Mg2SiO4",
-    }
-    formula = hill_map.get(compact_formula, compact_formula or "UNKNOWN")
-
-    a = _grab_float("_cell_length_a", 5.0)
-    b = _grab_float("_cell_length_b", a)
-    c = _grab_float("_cell_length_c", a)
-    alpha = _grab_float("_cell_angle_alpha", 90.0)
-    beta = _grab_float("_cell_angle_beta", 90.0)
-    gamma = _grab_float("_cell_angle_gamma", 90.0)
-
-    space_group = (
-        _grab_str("_symmetry_space_group_name_H-M")
-        or _grab_str("_space_group_name_H-M_alt")
-        or "P 1"
-    )
-    cell_setting = (
-        _grab_str("_symmetry_cell_setting")
-        or _grab_str("_space_group_crystal_system")
-        or ""
-    ).upper()
-
-    if not cell_setting:
-        if abs(alpha - 90.0) > 0.5 and abs(a - b) < 1e-3 and abs(b - c) < 1e-3:
-            cell_setting = "TRIGONAL_RHOMBOHEDRAL"
-        elif abs(gamma - 120.0) < 0.5:
-            cell_setting = "TRIGONAL_HEXAGONAL"
-        elif abs(alpha - 90.0) < 0.1 and abs(beta - 90.0) < 0.1 and abs(gamma - 90.0) < 0.1:
-            cell_setting = "ORTHORHOMBIC"
-        else:
-            cell_setting = "CRYSTALLINE"
-
-    mineral_name = _grab_str("_chemical_name_mineral") or _grab_str("_chemical_name_common")
-    return {
-        "mineralNameCif": mineral_name,
-        "chemicalFormula": formula,
-        "rawFormulaHill": raw_formula,
-        "crystalSystem": cell_setting,
-        "spaceGroupHM": space_group,
-        "unitCellAngstrom": {"a": round(a, 5), "b": round(b, 5), "c": round(c, 5)},
-        "unitCellAnglesDeg": {"alpha": round(alpha, 4), "beta": round(beta, 4), "gamma": round(gamma, 4)},
-    }
 
 
 def query_gbif_species(taxon_query: str) -> dict:
@@ -197,63 +129,73 @@ def query_wikidata_entity(search_term: str) -> dict:
     }
 
 
-def compute_optical_notch_band(
+def compute_4stage_optical_notch_band(
     target_extent_m: float,
     domain: str,
     archetype: str,
 ) -> dict:
     """
-    Invert physical specimen size `L` (meters) into active optical viewfinder notches `[min, max]`
-    using angular subtense bounds `0.09 <= L / EyeScale(Notch) <= 6.20`.
+    Invert real specimen size `target_extent_m` (`0.004m ~ 15.0m`) onto the 4-stage ground scale ladder
+    (`Notch 1: 1.70m`, `Notch 2: 0.18m`, `Notch 3: 0.035m`, `Notch 4: 0.007m`) and calculate
+    `recommendedOpticalZoom` (`1.0 ~ 2.5`), `focusPriorityTier` (`1..4`), and `silenceAfterDiscovery`.
     """
     valid_notches: list[int] = []
-    for notch, eye_m in sorted(NOTCH_EYE_METERS.items()):
+    for notch, eye_m in sorted(NOTCH_4STAGE_METERS.items()):
         ratio = target_extent_m / eye_m
-        if 0.09 <= ratio <= 6.20:
+        if 0.085 <= ratio <= 6.60:
             valid_notches.append(notch)
 
-    if not valid_notches:
-        if target_extent_m >= 0.25:
-            valid_notches = [1, 2]
-        elif target_extent_m <= 0.0005:
-            valid_notches = [5, 6]
-        else:
-            nearest = min(NOTCH_EYE_METERS.keys(), key=lambda n: abs(NOTCH_EYE_METERS[n] * 0.4 - target_extent_m))
-            valid_notches = [nearest]
+    if target_extent_m >= 1.50 and 1 not in valid_notches:
+        valid_notches.insert(0, 1)
+    if target_extent_m <= 0.012 and 4 not in valid_notches:
+        valid_notches.append(4)
 
+    if not valid_notches:
+        nearest = min(NOTCH_4STAGE_METERS.keys(), key=lambda n: abs(NOTCH_4STAGE_METERS[n] * 0.45 - target_extent_m))
+        valid_notches = [nearest]
+
+    valid_notches = sorted({n for n in valid_notches if 1 <= n <= 4})
     n_min = min(valid_notches)
     n_max = max(valid_notches)
     optimal_primary = min(
         valid_notches,
-        key=lambda n: abs((target_extent_m / NOTCH_EYE_METERS[n]) - 0.55),
+        key=lambda n: abs((target_extent_m / NOTCH_4STAGE_METERS[n]) - 0.55),
     )
+
+    # Calculate recommended RMB telephoto optical zoom (`1.0x ~ 2.5x`)
+    finest_eye_m = NOTCH_4STAGE_METERS[n_max]
+    subtense_at_finest = target_extent_m / finest_eye_m
+    if n_max == 4:
+        rec_zoom = round(min(2.5, max(1.35, 1.35 / max(subtense_at_finest, 0.35))), 2)
+    elif n_max == 3:
+        rec_zoom = 1.60 if domain in {"FUNGI", "MINERAL_ROCK"} else 1.30
+    elif n_max == 2:
+        rec_zoom = 1.25
+    else:
+        rec_zoom = 1.00
 
     # 4-Tier Optical Focus Priority & Post-Discovery Silence Rules
-    is_static_substrate = (
-        archetype.startswith("STATIC_")
-        or archetype.startswith("ARCH_05")
-        or (domain in {"FLORA", "MINERAL_ROCK"} and not archetype.startswith("CRYSTAL_"))
-    )
-
     if domain == "FAUNA" and archetype.startswith(("ARCH_02", "ARCH_03", "ARCH_04")):
-        priority_tier = 1  # Tier 1: Dynamic mobile fauna (highest snap priority inside 2.5° cone)
+        priority_tier = 1  # Tier 1: Dynamic mobile fauna (highest snap priority in 2.5° cone)
         silence_after_discovery = False
-    elif archetype.startswith("CRYSTAL_") or domain == "FUNGI_MICROBE" or archetype.startswith("ARCH_01"):
-        priority_tier = 2  # Tier 2: Special micro-organisms, sessile coral colonies, & crystalline phenomena
-        silence_after_discovery = bool(domain == "MINERAL_ROCK")
+    elif domain == "FUNGI" or archetype.startswith(("ARCH_01", "MINERAL_CLUSTER", "SPELEOTHEM_")):
+        priority_tier = 2  # Tier 2: Bioluminescent fungi, cave stalactites/mineral clusters, special organisms
+        silence_after_discovery = bool(domain in {"FLORA", "MINERAL_ROCK", "FUNGI"})
     else:
-        priority_tier = 3  # Tier 3: Unrecorded static flora, bark & rock formations -> Tier 4 silence once logged!
+        priority_tier = 3  # Tier 3: Unrecorded static flora, bark & rock formations -> Tier 4 complete silence once logged
         silence_after_discovery = True
 
-    if is_static_substrate:
+    if domain in {"FLORA", "MINERAL_ROCK"}:
         silence_after_discovery = True
 
-    has_micro_glint = bool(target_extent_m <= 0.008 or archetype.startswith("CRYSTAL_"))
+    has_micro_glint = bool(target_extent_m <= 0.045 or domain == "MINERAL_ROCK" or domain == "FUNGI")
 
     return {
         "optimalScaleNotch": optimal_primary,
         "optimalNotchMin": n_min,
         "optimalNotchMax": n_max,
+        "optimalScaleFactorRange": [NOTCH_SCALE_FACTORS[n_max], NOTCH_SCALE_FACTORS[n_min]],
+        "recommendedOpticalZoom": rec_zoom,
         "focusPriorityTier": priority_tier,
         "silenceAfterDiscovery": silence_after_discovery,
         "hasMicroGlintHint": has_micro_glint,
@@ -269,10 +211,12 @@ def bind_all_specimens(work_dir: Path, out_web_dir: Path, out_ue5_dir: Path) -> 
     catalog = json.loads(catalog_path.read_text(encoding="utf-8"))
     raw_items = catalog.get("acceptedSpecimens", [])
 
+    cache_path = work_dir / "registry_lookup_cache.json"
+    reg_cache: dict = json.loads(cache_path.read_text(encoding="utf-8")) if cache_path.exists() else {"gbif": {}, "wd": {}}
+
     bound_specimens: list[dict] = []
     gbif_resolved_count = 0
     wikidata_resolved_count = 0
-    cod_cif_resolved_count = 0
 
     for item in raw_items:
         domain_hint = item.get("domain", "FAUNA")
@@ -282,51 +226,56 @@ def bind_all_specimens(work_dir: Path, out_web_dir: Path, out_ue5_dir: Path) -> 
         target_m = float(item["targetExtentMeters"])
 
         gbif_info: dict = {}
-        cif_info: dict = {}
-
-        if domain_hint in {"FAUNA", "FLORA", "FUNGI_MICROBE"}:
-            gbif_info = query_gbif_species(taxon_query)
+        if domain_hint in {"FAUNA", "FLORA", "FUNGI"}:
+            if taxon_query in reg_cache["gbif"] and reg_cache["gbif"][taxon_query]:
+                gbif_info = reg_cache["gbif"][taxon_query]
+            else:
+                gbif_info = query_gbif_species(taxon_query)
+                if gbif_info:
+                    reg_cache["gbif"][taxon_query] = gbif_info
             if gbif_info.get("gbifUsageKey"):
                 gbif_resolved_count += 1
 
-        if item.get("sourceFormat") == "cif" and item.get("localRawPath"):
-            cif_info = parse_cif_crystallography(Path(item["localRawPath"]))
-            if cif_info.get("chemicalFormula"):
-                cod_cif_resolved_count += 1
-
-        wd_info = query_wikidata_entity(wikidata_query)
+        if wikidata_query in reg_cache["wd"] and reg_cache["wd"][wikidata_query]:
+            wd_info = reg_cache["wd"][wikidata_query]
+        else:
+            wd_info = query_wikidata_entity(wikidata_query)
+            if wd_info:
+                reg_cache["wd"][wikidata_query] = wd_info
         if wd_info.get("wikidataQid"):
             wikidata_resolved_count += 1
 
-        resolved_domain = gbif_info.get("inferredDomain") or domain_hint
-        scientific_or_mineral = (
-            gbif_info.get("scientificName")
-            or cif_info.get("mineralNameCif")
-            or item.get("scientificNameFallback")
-            or taxon_query
+        resolved_domain = domain_hint if domain_hint in {"FAUNA", "FLORA", "FUNGI", "MINERAL_ROCK"} else (
+            gbif_info.get("inferredDomain") or "FAUNA"
         )
-        common_kr = item.get("commonNameKR") or wd_info.get("labelKO") or wd_info.get("labelEN") or scientific_or_mineral
-        common_en = item.get("commonNameEN") or wd_info.get("labelEN") or scientific_or_mineral
+        # Keep explicit FUNGI / FLORA / FAUNA domain when GBIF matches a higher homonym rank
+        if gbif_info.get("inferredDomain") in {"FAUNA", "FLORA", "FUNGI"} and domain_hint == gbif_info.get("inferredDomain"):
+            resolved_domain = gbif_info["inferredDomain"]
 
-        chemical_formula = cif_info.get("chemicalFormula") or item.get("chemicalFormula")
-        crystal_system = cif_info.get("crystalSystem") or item.get("crystalSystem")
-        unlocks_material = item.get("unlocksHousingMaterial")
+        scientific_or_geological = (
+            gbif_info.get("scientificName")
+            if (gbif_info.get("rank") in {"SPECIES", "GENUS", "FAMILY", "ORDER"} and resolved_domain != "MINERAL_ROCK")
+            else None
+        ) or item.get("scientificNameFallback") or taxon_query
 
-        optical = compute_optical_notch_band(target_m, resolved_domain, archetype)
+        common_kr = item.get("commonNameKR") or wd_info.get("labelKO") or wd_info.get("labelEN") or scientific_or_geological
+        common_en = item.get("commonNameEN") or wd_info.get("labelEN") or scientific_or_geological
+
+        optical = compute_4stage_optical_notch_band(target_m, resolved_domain, archetype)
 
         specimen_entry = {
             "specimenId": item["specimenId"],
             "legacyAliasId": item.get("legacyAliasId"),
             "creatureOrAssetCode": item.get("code", item["specimenId"]),
+            "mvpBiomeId": item.get("mvpBiomeId", "BM_01_TEMPERATE_FOREST"),
             "domain": resolved_domain,
             "archetype": archetype,
-            "scientificName": scientific_or_mineral,
+            "scientificName": scientific_or_geological,
             "scientificNameAuthorship": gbif_info.get("scientificNameAuthorship"),
             "commonNameKR": common_kr,
             "commonNameEN": common_en,
-            "chemicalFormula": chemical_formula,
-            "crystalSystem": crystal_system,
-            "crystallography": cif_info if cif_info else None,
+            "chemicalFormula": item.get("chemicalFormula"),
+            "geologicalSetting": item.get("geologicalSetting"),
             "taxonomy": {
                 "gbifUsageKey": gbif_info.get("gbifUsageKey"),
                 "matchType": gbif_info.get("matchType"),
@@ -343,14 +292,15 @@ def bind_all_specimens(work_dir: Path, out_web_dir: Path, out_ue5_dir: Path) -> 
                 "targetExtentMeters": target_m,
                 "targetExtentCentimeters": round(target_m * 100.0, 6),
                 "targetExtentMillimeters": round(target_m * 1000.0, 4),
-                "maxTrianglesBudget": int(item.get("maxTrianglesBudget", 8000)),
+                "maxTrianglesBudget": int(item.get("maxTrianglesBudget", 7500)),
                 "maskFoldedVentralLegs": bool(item.get("maskFoldedVentralLegs", False)),
                 "requiresArthropodSockets": bool(item.get("requiresArthropodSockets", False)),
+                "tagStalactiteDripTip": bool(item.get("tagStalactiteDripTip", False)),
             },
             "opticalFocus": optical,
             "gameplayBinding": {
-                "unlocksHousingMaterial": unlocks_material,
-                "biomePlacement": item.get("biomePlacement", "BM_01_TEMPERATE_FOREST"),
+                "unlocksHousingMaterial": item.get("unlocksHousingMaterial"),
+                "mvpBiomeId": item.get("mvpBiomeId", "BM_01_TEMPERATE_FOREST"),
                 "stagePlacementLocalMeters": item.get("stagePlacementLocalMeters", [0.0, 0.0, 0.0]),
                 "stageYawRad": float(item.get("stageYawRad", 0.0)),
             },
@@ -367,33 +317,55 @@ def bind_all_specimens(work_dir: Path, out_web_dir: Path, out_ue5_dir: Path) -> 
         }
         bound_specimens.append(specimen_entry)
         print(
-            f"[bind_metadata] {specimen_entry['specimenId']} ({resolved_domain}) -> "
-            f"'{scientific_or_mineral}' | formula={chemical_formula or '-'} | "
-            f"Notch [{optical['optimalNotchMin']}..{optical['optimalNotchMax']}] "
-            f"Tier={optical['focusPriorityTier']} silence={optical['silenceAfterDiscovery']}"
+            f"[bind_v2.2] {specimen_entry['specimenId']} ({specimen_entry['mvpBiomeId']} | {resolved_domain}) -> "
+            f"'{scientific_or_geological}' | Notch [{optical['optimalNotchMin']}..{optical['optimalNotchMax']}] "
+            f"zoom={optical['recommendedOpticalZoom']}x Tier={optical['focusPriorityTier']} silence={optical['silenceAfterDiscovery']}"
         )
 
-    all_bound_ok = len(bound_specimens) >= 8 and all(
-        bool(s["scientificName"])
-        and s["domain"] in {"FAUNA", "FLORA", "FUNGI_MICROBE", "MINERAL_ROCK"}
-        and 1 <= s["opticalFocus"]["optimalNotchMin"] <= s["opticalFocus"]["optimalNotchMax"] <= 6
-        and (s["domain"] != "MINERAL_ROCK" or bool(s["chemicalFormula"] and s["gameplayBinding"]["unlocksHousingMaterial"]))
-        for s in bound_specimens
+    cache_path.write_text(json.dumps(reg_cache, indent=2, ensure_ascii=False), encoding="utf-8")
+
+    biomes_present = {s["mvpBiomeId"] for s in bound_specimens}
+    domains_present = {s["domain"] for s in bound_specimens}
+
+    all_bound_ok = (
+        len(bound_specimens) >= 15
+        and {"BM_01_TEMPERATE_FOREST", "BM_07_KARST_CAVE", "BM_09_WATERLILY_WETLAND"}.issubset(biomes_present)
+        and {"FAUNA", "FLORA", "FUNGI", "MINERAL_ROCK"}.issubset(domains_present)
+        and all(
+            bool(s["scientificName"])
+            and 1 <= s["opticalFocus"]["optimalNotchMin"] <= s["opticalFocus"]["optimalNotchMax"] <= 4
+            and 1.0 <= s["opticalFocus"]["recommendedOpticalZoom"] <= 2.5
+            and (s["domain"] != "MINERAL_ROCK" or bool(s["chemicalFormula"] and s["gameplayBinding"]["unlocksHousingMaterial"]))
+            for s in bound_specimens
+        )
     )
 
     manifest = {
-        "schemaVersion": "2.1.0",
-        "factoryName": "TERRA SCALE Stateless Cloud Specimen Factory",
+        "schemaVersion": "2.2.0",
+        "scaleArchitecture": {
+            "groundNotches": {
+                "Notch_1": {"eyeMeters": 1.700, "scaleFactor": 1.0000, "role": "Human macro explorer"},
+                "Notch_2": {"eyeMeters": 0.180, "scaleFactor": 0.1059, "role": "Butterfly / Fern / Waterlily"},
+                "Notch_3": {"eyeMeters": 0.035, "scaleFactor": 0.0206, "role": "Tree frog / Glowing mushroom / Mineral cluster"},
+                "Notch_4": {"eyeMeters": 0.007, "scaleFactor": 0.0041, "role": "Ant / Ladybug / Moss / 6mm Droplet + 1.0x~2.5x Optical Zoom"},
+            },
+            "opticalZoomRange": [1.0, 2.5],
+            "orbitalMapCameraMode": "STRATOSPHERIC_GLOBE_M_KEY_PLUS_15KM (separated from character scale notches)",
+        },
+        "factoryName": "TERRA SCALE Stateless Cloud Specimen Factory v2.2 (MVP 15-Specimen Edition)",
         "generatedAt": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
         "specimenCount": len(bound_specimens),
+        "biomeBreakdown": {
+            b: sum(1 for s in bound_specimens if s["mvpBiomeId"] == b)
+            for b in ("BM_01_TEMPERATE_FOREST", "BM_07_KARST_CAVE", "BM_09_WATERLILY_WETLAND")
+        },
         "domainBreakdown": {
             dom: sum(1 for s in bound_specimens if s["domain"] == dom)
-            for dom in ("FAUNA", "FLORA", "FUNGI_MICROBE", "MINERAL_ROCK")
+            for dom in ("FAUNA", "FLORA", "FUNGI", "MINERAL_ROCK")
         },
         "registryResolutionStats": {
             "gbifResolvedCount": gbif_resolved_count,
             "wikidataResolvedCount": wikidata_resolved_count,
-            "codCifResolvedCount": cod_cif_resolved_count,
             "universalSpecimenBindingPass": all_bound_ok,
         },
         "specimens": bound_specimens,
@@ -411,19 +383,19 @@ def bind_all_specimens(work_dir: Path, out_web_dir: Path, out_ue5_dir: Path) -> 
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="TERRA SCALE v2.1 Universal Specimen Metadata Binder")
+    parser = argparse.ArgumentParser(description="TERRA SCALE v2.2 4-Stage Scale & MVP 15-Specimen Binder")
     parser.add_argument(
         "--factory-root",
         default=os.environ.get("TERRA_FACTORY_TMP", "/tmp/terra_factory"),
-        help="Ephemeral stateless factory root directory",
     )
     args = parser.parse_args()
     root = Path(args.factory_root)
     manifest = bind_all_specimens(root / "work", root / "out_web", root / "out_ue5")
     if not manifest["registryResolutionStats"]["universalSpecimenBindingPass"]:
-        raise SystemExit("ERROR: universalSpecimenBindingPass failed!")
+        raise SystemExit("ERROR: universalSpecimenBindingPass (v2.2.0) failed!")
     print(
-        f"[bind_specimen_metadata] PASS: Bound {manifest['specimenCount']} specimens -> schemaVersion {manifest['schemaVersion']}"
+        f"[bind_specimen_metadata] PASS: Bound {manifest['specimenCount']} real scanned specimens -> "
+        f"schemaVersion {manifest['schemaVersion']} (Notch 1..4)"
     )
 
 

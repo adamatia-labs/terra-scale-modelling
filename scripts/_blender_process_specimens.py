@@ -1,31 +1,24 @@
 #!/usr/bin/env python3
 """
-Step 3 — Headless Blender (`bpy`) 5-Kingdom Universal Specimen Processor & COD `.cif` Wulff Reconstructor
-(`scripts/_blender_process_specimens.py`)
+Step 3 — Headless Blender (`bpy`) 100% Real-Scan Preprocessor (`scripts/_blender_process_specimens.py`)
+Zero-Local Stateless Cloud Specimen Factory v2.2 (4-Stage Scale & MVP 15-Specimen Edition)
 
-Processes every bound specimen from `/tmp/terra_factory/work/specimen_manifest.json` strictly inside
-`/tmp/terra_factory/`:
-  1. Museum Animal Scans (`ARCH_02~04`, `ARCH_01`):
-     - 5..95% entomological mounting-pin needle removal
+Strictly zero procedural sculpting or synthetic shape generation — every specimen is imported from an external
+3D scan (`.glb`, `.gltf`, `.obj`, `.stl`, `.ply`) inside `/tmp/terra_factory/`:
+  1. Museum Arthropod & Animal Scans (`ARCH_02`, `ARCH_04`):
+     - 5..95% mounting-pin outlier filter (`strip_entomological_pin_outliers`)
      - Top-75% Core Torso 3D Voxel Reflection Symmetry alignment (`+Y` Forward, `+Z` Dorsal Up, `X=0` mirror plane)
-     - Optional `--mask-folded-legs`: masks & separates tucked ventral dried-specimen leg vertices while preserving
-       the central sternal keel, then cleanly caps (`edgeloop_fill` / `holes_fill`) open coxal cavities
+     - `--mask-folded-legs`: masks & separates tucked ventral dried-specimen leg vertices while preserving the
+       central sternal keel, then cleanly caps (`bmesh.ops.holes_fill` + `triangulate`) open coxal cavities
      - Mirrored BVHTree raycast-snapped `ARCH_02` leg sockets (`|Z_L - Z_R| / H <= 2.0%`)
-  2. Photogrammetry Rock, Bark & Flora Scans (`STATIC_NANITE_SPECIMEN`, `ARCH_05`):
-     - Floating scan-debris island pruning & bottom-skirt noise cleaning
-     - Metric scale normalization (`targetExtentMeters`) + bottom-center pivot (`Z = 0`)
-     - UV-preserving polygon budget decimation + embedded PBR material export
-  3. COD `.cif` X-Ray Diffraction Crystal Reconstruction (`CRYSTAL_CIF_WULFF`):
-     - Parses real unit-cell constants `(a, b, c, alpha, beta, gamma)`
-     - Computes Cartesian direct & reciprocal lattice matrices `A` and `B = (A^-1)^T`
-     - Clips convex Wulff polyhedra via `bmesh.ops.bisect_plane` against exact crystallographic Miller forms `{hkl}`
-       for Trigonal Rhombohedral Calcite (`CaCO3`), Hexagonal-Trigonal Quartz (`SiO2`), and Orthorhombic Olivine (`Mg2SiO4`)
-     - Normalizes to real sub-millimeter / millimeter scale (`0.45mm ~ 1.20mm`, `Z = 0` pivot)
-  4. Dual Engine Output:
-     - `/tmp/terra_factory/out_web/processed/specimens/<specimenId>.glb` (+ legacy `creatures/<alias>.glb`)
-       in Three.js glTF Y-Up (`+Y` Blender forward -> `-Z` glTF)
-     - `/tmp/terra_factory/out_ue5/meshes/<Prefix>_<Code>_<specimenId>.glb` in UE5 `+X` Forward, `+Z` Up (meters,
-       Interchange auto `x100` compatible) + explicit centimeter `socketsCm` (`1 UU = 1 cm` direct assignment).
+  2. Rocks, Mineral Crystal Clusters, Cave Stalactites, Flora & Fungi Scans (`STATIC_NANITE_SPECIMEN`, `ARCH_05`):
+     - Scan-table / floating debris island removal
+     - Bottom-center pivot (`Z = 0`) alignment & `targetExtentMeters` normalization
+     - Cave Stalactite automatic drip apex orientation & `Socket_DripTip` (`5~8mm` water droplet spawn node) tagging
+     - UV-preserving polygon budget decimation & PBR material export
+  3. Dual Output (`/tmp/terra_factory/out_web/` & `/tmp/terra_factory/out_ue5/`):
+     - `out_web/`: `+Y` Forward, `Y-Up` glTF 2.0
+     - `out_ue5/`: UE5 `+X` Forward, `Z-Up` meters `.glb` (Interchange auto `x100`) + direct cm `socketsCm` (`1 UU = 1 cm`).
 """
 
 from __future__ import annotations
@@ -85,7 +78,7 @@ def import_any_mesh(raw_path: Path) -> bpy.types.Object:
         else:
             bpy.ops.import_mesh.ply(filepath=str(raw_path))
     else:
-        raise ValueError(f"Unsupported mesh format: {raw_path}")
+        raise ValueError(f"Unsupported real-scan mesh format: {raw_path}")
 
     meshes = [o for o in bpy.context.scene.objects if o.type == "MESH"]
     if not meshes:
@@ -120,162 +113,6 @@ def import_any_mesh(raw_path: Path) -> bpy.types.Object:
     return active
 
 
-def ensure_uv_and_material(obj: bpy.types.Object, tint_rgba: tuple[float, float, float, float], roughness: float = 0.35, transmission: float = 0.0) -> None:
-    """Ensure Micro-CT STL/PLY or CIF crystal meshes carry valid UVs and Principled BSDF materials."""
-    if len(obj.data.uv_layers) == 0:
-        uv_layer = obj.data.uv_layers.new(name="UVMap")
-        pts = get_world_verts_np(obj)
-        bmin = pts.min(axis=0)
-        span = np.maximum(pts.max(axis=0) - bmin, 1e-9)
-        for poly in obj.data.polygons:
-            n = poly.normal
-            ax = int(np.argmax(np.abs([n.x, n.y, n.z])))
-            u_ax = (ax + 1) % 3
-            v_ax = (ax + 2) % 3
-            for li in poly.loop_indices:
-                vi = obj.data.loops[li].vertex_index
-                u = float((pts[vi, u_ax] - bmin[u_ax]) / span[u_ax])
-                v = float((pts[vi, v_ax] - bmin[v_ax]) / span[v_ax])
-                uv_layer.data[li].uv = (u, v)
-
-    if len(obj.data.materials) == 0 or obj.data.materials[0] is None:
-        mat = bpy.data.materials.new(name=f"M_{obj.name}")
-        mat.use_nodes = True
-        bsdf = next((n for n in mat.node_tree.nodes if n.type == "BSDF_PRINCIPLED"), None)
-        if bsdf:
-            bsdf.inputs["Base Color"].default_value = tint_rgba
-            bsdf.inputs["Roughness"].default_value = roughness
-            if "Transmission Weight" in bsdf.inputs:
-                bsdf.inputs["Transmission Weight"].default_value = transmission
-            elif "Transmission" in bsdf.inputs:
-                bsdf.inputs["Transmission"].default_value = transmission
-            if "IOR" in bsdf.inputs and transmission > 0.1:
-                bsdf.inputs["IOR"].default_value = 1.544
-        obj.data.materials.clear()
-        obj.data.materials.append(mat)
-
-
-def build_cif_wulff_crystal_object(entry: dict) -> tuple[bpy.types.Object, dict]:
-    """
-    Reconstruct an exact 3D mineral crystal from COD `.cif` X-ray diffraction unit-cell constants
-    `(a, b, c, alpha, beta, gamma)` via reciprocal-lattice Miller plane normals & Wulff half-space bisection.
-    """
-    cryst = entry.get("crystallography") or {}
-    cell_len = cryst.get("unitCellAngstrom") or {"a": 5.0, "b": 5.0, "c": 5.0}
-    cell_ang = cryst.get("unitCellAnglesDeg") or {"alpha": 90.0, "beta": 90.0, "gamma": 90.0}
-    formula = (entry.get("chemicalFormula") or cryst.get("chemicalFormula") or "CaCO3").upper()
-
-    a = float(cell_len["a"])
-    b = float(cell_len["b"])
-    c = float(cell_len["c"])
-    alpha = math.radians(float(cell_ang["alpha"]))
-    beta = math.radians(float(cell_ang["beta"]))
-    gamma = math.radians(float(cell_ang["gamma"]))
-
-    # Direct crystal lattice vectors (rows of A) in Cartesian Angstroms
-    a1 = np.array([a, 0.0, 0.0], dtype=np.float64)
-    a2 = np.array([b * math.cos(gamma), b * math.sin(gamma), 0.0], dtype=np.float64)
-    cx = c * math.cos(beta)
-    cy = c * (math.cos(alpha) - math.cos(beta) * math.cos(gamma)) / max(math.sin(gamma), 1e-8)
-    cz = math.sqrt(max(1e-8, c * c - cx * cx - cy * cy))
-    a3 = np.array([cx, cy, cz], dtype=np.float64)
-
-    A_mat = np.vstack([a1, a2, a3])
-    # Reciprocal lattice basis (rows of B = (A^-1)^T)
-    B_mat = np.linalg.inv(A_mat).T
-
-    # Select mineral-specific crystallographic Miller planes (h, k, l) & Wulff surface energies gamma_hkl
-    planes_hkl_gamma: list[tuple[int, int, int, float]] = []
-    if "CACO3" in formula:
-        # Calcite primitive rhombohedral cleavage cell (COD 1010928: a=b=c=6.36A, alpha=beta=gamma=46.1 deg)
-        # {100} in primitive rhombohedral setting == {10-14} Iceland Spar cleavage rhombohedron!
-        planes_hkl_gamma = [
-            (1, 0, 0, 1.0),
-            (-1, 0, 0, 1.0),
-            (0, 1, 0, 1.0),
-            (0, -1, 0, 1.0),
-            (0, 0, 1, 1.0),
-            (0, 0, -1, 1.0),
-        ]
-        tint = (0.88, 0.95, 0.99, 1.0)
-        rough, trans = 0.08, 0.72
-    elif "SIO2" in formula and "AL2O3" not in formula:
-        # Alpha-Quartz hexagonal cell (COD 9005017: a=4.9137A, c=5.4047A, gamma=120 deg)
-        # Hexagonal prism m {10-10} + positive rhombohedron r {10-11} + negative rhombohedron z {01-11}
-        for h, k in ((1, 0), (0, 1), (-1, 1), (-1, 0), (0, -1), (1, -1)):
-            planes_hkl_gamma.append((h, k, 0, 1.00))
-        for h, k, l in ((1, 0, 1), (-1, 1, 1), (0, -1, 1), (-1, 0, -1), (1, -1, -1), (0, 1, -1)):
-            planes_hkl_gamma.append((h, k, l, 1.42))
-        for h, k, l in ((0, 1, 1), (-1, 0, 1), (1, -1, 1), (0, -1, -1), (1, 0, -1), (-1, 1, -1)):
-            planes_hkl_gamma.append((h, k, l, 1.50))
-        tint = (0.93, 0.91, 0.98, 1.0)
-        rough, trans = 0.06, 0.78
-    else:
-        # Forsterite / Olivine orthorhombic cell (COD 9000319: P b n m, a=4.756, b=10.207, c=5.980, 90 deg)
-        # Pinacoid {010} + prisms {110}, {021}, {101} + bipyramid {111}
-        for sy in (-1, 1):
-            planes_hkl_gamma.append((0, sy, 0, 0.90))
-        for sx in (-1, 1):
-            for sy in (-1, 1):
-                planes_hkl_gamma.append((sx, sy, 0, 1.02))
-        for sy in (-1, 1):
-            for sz in (-1, 1):
-                planes_hkl_gamma.append((0, 2 * sy, sz, 1.18))
-        for sx in (-1, 1):
-            for sz in (-1, 1):
-                planes_hkl_gamma.append((sx, 0, sz, 1.20))
-        tint = (0.48, 0.74, 0.24, 1.0)
-        rough, trans = 0.14, 0.55
-
-    bm = bmesh.new()
-    bmesh.ops.create_cube(bm, size=8.0)
-
-    for h, k, l, w_gamma in planes_hkl_gamma:
-        g_vec = h * B_mat[0] + k * B_mat[1] + l * B_mat[2]
-        norm_len = float(np.linalg.norm(g_vec))
-        if norm_len < 1e-10:
-            continue
-        n_unit = g_vec / norm_len
-        plane_pt = n_unit * float(w_gamma)
-        geom_all = bm.verts[:] + bm.edges[:] + bm.faces[:]
-        res = bmesh.ops.bisect_plane(
-            bm,
-            geom=geom_all,
-            dist=1e-6,
-            plane_co=Vector((float(plane_pt[0]), float(plane_pt[1]), float(plane_pt[2]))),
-            plane_no=Vector((float(n_unit[0]), float(n_unit[1]), float(n_unit[2]))),
-            clear_outer=True,
-            clear_inner=False,
-        )
-        cut_edges = [e for e in res["geom_cut"] if isinstance(e, bmesh.types.BMEdge) and e.is_valid]
-        if len(cut_edges) >= 3:
-            bmesh.ops.edgeloop_fill(bm, edges=cut_edges)
-
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
-    crystal_facets = len(bm.faces)
-    bmesh.ops.triangulate(bm, faces=bm.faces[:])
-
-    mesh_data = bpy.data.meshes.new(entry["specimenId"])
-    bm.to_mesh(mesh_data)
-    bm.free()
-
-    obj = bpy.data.objects.new(entry["specimenId"], mesh_data)
-    bpy.context.collection.objects.link(obj)
-    bpy.context.view_layer.objects.active = obj
-    obj.select_set(True)
-
-    for poly in obj.data.polygons:
-        poly.use_smooth = False  # Crisp optical mineral cleavage facets!
-
-    ensure_uv_and_material(obj, tint_rgba=tint, roughness=rough, transmission=trans)
-    return obj, {
-        "wulffMillerPlanesApplied": len(planes_hkl_gamma),
-        "crystallographicPolygonalFacets": crystal_facets,
-        "unitCellAngstrom": cell_len,
-        "unitCellAnglesDeg": cell_ang,
-    }
-
-
 def get_world_verts_np(obj: bpy.types.Object) -> np.ndarray:
     mesh = obj.data
     n = len(mesh.vertices)
@@ -285,6 +122,43 @@ def get_world_verts_np(obj: bpy.types.Object) -> np.ndarray:
     mw = np.array(obj.matrix_world, dtype=np.float64)
     pts_h = np.hstack([pts, np.ones((n, 1), dtype=np.float64)])
     return (pts_h @ mw.T)[:, :3]
+
+
+def ensure_uv_and_pbr_for_ct_scan(
+    obj: bpy.types.Object,
+    tint_rgba: tuple[float, float, float, float] = (0.72, 0.86, 0.78, 1.0),
+    roughness: float = 0.28,
+    emission_rgba: tuple[float, float, float, float] | None = None,
+) -> None:
+    """Assign planar UVs & Principled BSDF material ONLY when a raw CT/laser STL/PLY scan has no embedded material."""
+    if len(obj.data.uv_layers) == 0:
+        uv_layer = obj.data.uv_layers.new(name="UVMap")
+        pts = get_world_verts_np(obj)
+        bmin = pts.min(axis=0)
+        span = np.maximum(pts.max(axis=0) - bmin, 1e-9)
+        for poly in obj.data.polygons:
+            n = poly.normal
+            ax = int(np.argmax(np.abs([n.x, n.y, n.z])))
+            u_ax, v_ax = (ax + 1) % 3, (ax + 2) % 3
+            for li in poly.loop_indices:
+                vi = obj.data.loops[li].vertex_index
+                uv_layer.data[li].uv = (
+                    float((pts[vi, u_ax] - bmin[u_ax]) / span[u_ax]),
+                    float((pts[vi, v_ax] - bmin[v_ax]) / span[v_ax]),
+                )
+
+    if len(obj.data.materials) == 0 or obj.data.materials[0] is None:
+        mat = bpy.data.materials.new(name=f"M_{obj.name}")
+        bsdf = next((n for n in mat.node_tree.nodes if n.type == "BSDF_PRINCIPLED"), None)
+        if bsdf:
+            bsdf.inputs["Base Color"].default_value = tint_rgba
+            bsdf.inputs["Roughness"].default_value = roughness
+            if emission_rgba and "Emission Color" in bsdf.inputs:
+                bsdf.inputs["Emission Color"].default_value = emission_rgba
+                if "Emission Strength" in bsdf.inputs:
+                    bsdf.inputs["Emission Strength"].default_value = 0.65
+        obj.data.materials.clear()
+        obj.data.materials.append(mat)
 
 
 def count_tris(mesh: bpy.types.Mesh) -> int:
@@ -418,28 +292,20 @@ def align_core_reflection_symmetry_plus_y(obj: bpy.types.Object) -> dict:
     if len(core_pts) < 64:
         core_pts = pts
 
-    if len(core_pts) > 12000:
-        step = max(1, len(core_pts) // 12000)
-        core_sample = core_pts[::step]
-    else:
-        core_sample = core_pts
-
+    core_sample = core_pts[:: max(1, len(core_pts) // 12000)] if len(core_pts) > 12000 else core_pts
     c_mean = core_sample.mean(axis=0)
     centered = core_sample - c_mean
     cov3 = (centered.T @ centered) / max(1, len(centered) - 1)
     _, eigvecs = np.linalg.eigh(cov3)
 
-    e_z = eigvecs[:, 0]
-    e_x = eigvecs[:, 1]
-    e_y = eigvecs[:, 2]
+    e_z, e_x, e_y = eigvecs[:, 0], eigvecs[:, 1], eigvecs[:, 2]
     if np.dot(np.cross(e_x, e_y), e_z) < 0.0:
         e_x = -e_x
 
     rot_init = np.vstack([e_x, e_y, e_z])
     core_local = (core_sample - c_mean) @ rot_init.T
 
-    best_roll = 0.0
-    best_loss = 1e9
+    best_roll, best_loss = 0.0, 1e9
     for deg in np.linspace(0.0, 175.0, 36):
         rad = math.radians(float(deg))
         ca, sa = math.cos(rad), math.sin(rad)
@@ -451,8 +317,7 @@ def align_core_reflection_symmetry_plus_y(obj: bpy.types.Object) -> dict:
         aspect_penalty = 0.12 if span_z > span_x * 1.28 else 0.0
         loss = reflection_symmetry_loss_3d(rolled) + aspect_penalty
         if loss < best_loss:
-            best_loss = loss
-            best_roll = rad
+            best_loss, best_roll = loss, rad
 
     for deg_off in np.linspace(-6.0, 6.0, 25):
         rad = best_roll + math.radians(float(deg_off))
@@ -462,8 +327,7 @@ def align_core_reflection_symmetry_plus_y(obj: bpy.types.Object) -> dict:
         rolled[:, 2] = sa * core_local[:, 0] + ca * core_local[:, 2]
         loss = reflection_symmetry_loss_3d(rolled)
         if loss < best_loss:
-            best_loss = loss
-            best_roll = rad
+            best_loss, best_roll = loss, rad
 
     ca, sa = math.cos(best_roll), math.sin(best_roll)
     r_roll = np.array([[ca, 0.0, -sa], [0.0, 1.0, 0.0], [sa, 0.0, ca]], dtype=np.float64)
@@ -479,8 +343,7 @@ def align_core_reflection_symmetry_plus_y(obj: bpy.types.Object) -> dict:
         yawed[:, 1] = sy * core_rolled[:, 0] + cy * core_rolled[:, 1]
         loss = reflection_symmetry_loss_3d(yawed)
         if loss < best_yaw_loss:
-            best_yaw_loss = loss
-            best_yaw = yr
+            best_yaw_loss, best_yaw = loss, yr
 
     cy, sy = math.cos(best_yaw), math.sin(best_yaw)
     r_yaw = np.array([[cy, -sy, 0.0], [sy, cy, 0.0], [0.0, 0.0, 1.0]], dtype=np.float64)
@@ -536,21 +399,13 @@ def align_core_reflection_symmetry_plus_y(obj: bpy.types.Object) -> dict:
 
 
 def mask_and_cap_folded_ventral_legs(obj: bpy.types.Object) -> dict:
-    """
-    Step 3.1 (`--mask-folded-legs`):
-      Masks & detaches folded dried-specimen leg appendages hanging beneath/laterally outside the ventral
-      thoracic hull while preserving the central sternal/abdominal body core, then cleanly caps open coxal
-      boundary loops (`bmesh.ops.holes_fill` + `triangulate`) so procedural 6-legged IK attaches cleanly.
-    """
     pts = get_world_verts_np(obj)
     if len(pts) < 400:
-        return {"enabled": True, "maskedLegVerticesRemoved": 0, "cappedHolesFilled": 0}
+        return {"enabled": True, "maskedLegVerticesRemoved": 0, "cappedCoxalFacesCreated": 0}
 
-    bmin = pts.min(axis=0)
-    bmax = pts.max(axis=0)
+    bmin, bmax = pts.min(axis=0), pts.max(axis=0)
     span = np.maximum(bmax - bmin, 1e-9)
-    mid_x = 0.5 * (bmin[0] + bmax[0])
-    mid_y = 0.5 * (bmin[1] + bmax[1])
+    mid_x, mid_y = 0.5 * (bmin[0] + bmax[0]), 0.5 * (bmin[1] + bmax[1])
 
     z_norm = (pts[:, 2] - bmin[2]) / span[2]
     x_rel = np.abs(pts[:, 0] - mid_x) / (0.5 * span[0])
@@ -559,13 +414,10 @@ def mask_and_cap_folded_ventral_legs(obj: bpy.types.Object) -> dict:
     dens = compute_vertex_voxel_density(pts, grid_res=28)
     low_dens_cutoff = np.percentile(dens, 34.0)
 
-    # Folded legs lie in the lower ventral zone (z_norm < 0.24) AND sit laterally outside the sternal keel
-    # (x_rel > 0.34) with low appendage voxel density (keeping central torso/head/elytra 100% intact)
     folded_leg_mask = (z_norm < 0.24) & (x_rel > 0.34) & (y_rel < 0.86) & (dens <= low_dens_cutoff)
     masked_count = int(np.count_nonzero(folded_leg_mask))
-
     if masked_count == 0 or masked_count > len(pts) * 0.32:
-        return {"enabled": True, "maskedLegVerticesRemoved": 0, "cappedHolesFilled": 0}
+        return {"enabled": True, "maskedLegVerticesRemoved": 0, "cappedCoxalFacesCreated": 0}
 
     bm = bmesh.new()
     bm.from_mesh(obj.data)
@@ -574,10 +426,7 @@ def mask_and_cap_folded_ventral_legs(obj: bpy.types.Object) -> dict:
     if del_verts:
         bmesh.ops.delete(bm, geom=del_verts, context="VERTS")
 
-    # Prune severed distal tarsus/tibia islands detached by coxal masking
     severed_islands = prune_small_disconnected_islands(bm, min_ratio_of_largest=0.04)
-
-    # Cleanly cap open coxal boundary loops (`holes_fill`) and triangulate new cap faces
     boundary_edges = [e for e in bm.edges if e.is_boundary]
     before_faces = len(bm.faces)
     if boundary_edges:
@@ -600,7 +449,6 @@ def mask_and_cap_folded_ventral_legs(obj: bpy.types.Object) -> dict:
 
 
 def clean_static_scan_bottom_noise(obj: bpy.types.Object) -> int:
-    """Prune floating photogrammetry scan-debris islands on rocks, bark, moss, and ferns."""
     bm = bmesh.new()
     bm.from_mesh(obj.data)
     removed = prune_small_disconnected_islands(bm, min_ratio_of_largest=0.015)
@@ -610,17 +458,72 @@ def clean_static_scan_bottom_noise(obj: bpy.types.Object) -> int:
     return removed
 
 
+def orient_stalactite_taper_downward(obj: bpy.types.Object) -> None:
+    """
+    For cave speleothem / stalactite scans, orient the longest elongation axis vertically along Z
+    with the wider ceiling attachment base at +Z and the narrower drip apex pointing down toward Z = 0.
+    """
+    pts = get_world_verts_np(obj)
+    ext = pts.max(axis=0) - pts.min(axis=0)
+    longest_ax = int(np.argmax(ext))
+    if longest_ax == 0:
+        obj.data.transform(Matrix.Rotation(math.pi * 0.5, 4, "Y"))
+        obj.data.update()
+    elif longest_ax == 1:
+        obj.data.transform(Matrix.Rotation(math.pi * 0.5, 4, "X"))
+        obj.data.update()
+
+    pts = get_world_verts_np(obj)
+    z_min, z_max = float(pts[:, 2].min()), float(pts[:, 2].max())
+    z_span = max(z_max - z_min, 1e-8)
+    top_band = pts[pts[:, 2] >= z_max - 0.20 * z_span]
+    bot_band = pts[pts[:, 2] <= z_min + 0.20 * z_span]
+    if len(top_band) >= 4 and len(bot_band) >= 4:
+        top_spread = float(np.std(top_band[:, 0]) + np.std(top_band[:, 1]))
+        bot_spread = float(np.std(bot_band[:, 0]) + np.std(bot_band[:, 1]))
+        if bot_spread > top_spread:
+            obj.data.transform(Matrix.Rotation(math.pi, 4, "X"))
+            obj.data.update()
+
+
+def tag_stalactite_drip_tip_socket(obj: bpy.types.Object) -> dict:
+    """
+    Step 3.2 (`Socket_DripTip`):
+      Locate the lowest apex vertex of a normalized cave stalactite scan and attach an embedded glTF
+      socket node `Socket_DripTip` for `5~8mm` (`6.0mm`) water droplet formation.
+    """
+    pts = get_world_verts_np(obj)
+    min_idx = int(np.argmin(pts[:, 2]))
+    bx, by, bz = float(pts[min_idx, 0]), float(pts[min_idx, 1]), float(pts[min_idx, 2])
+    bmax_z = float(pts[:, 2].max())
+
+    sname = "Socket_DripTip"
+    empty = bpy.data.objects.new(sname, None)
+    empty.empty_display_type = "PLAIN_AXES"
+    empty.empty_display_size = float(max(bmax_z * 0.05, 1e-4))
+    empty.location = Vector((bx, by, bz))
+    empty.parent = obj
+    bpy.context.collection.objects.link(empty)
+
+    return {
+        sname: {
+            "blenderZUpMeters": [round(bx, 7), round(by, 7), round(bz, 7)],
+            "gltfYUpMeters": [round(bx, 7), round(bz, 7), round(-by, 7)],
+            "ue5ZUpCentimeters": [round(by * 100.0, 5), round(bx * 100.0, 5), round(bz * 100.0, 5)],
+            "dropletSpawnDiameterRangeMm": [5.0, 8.0],
+        }
+    }
+
+
 def normalize_scale_and_pivot(obj: bpy.types.Object, target_length_m: float, enforce_y_max: bool = False) -> dict:
     pts = get_world_verts_np(obj)
-    bmin = pts.min(axis=0)
-    bmax = pts.max(axis=0)
+    bmin, bmax = pts.min(axis=0), pts.max(axis=0)
     extents = bmax - bmin
     if enforce_y_max and extents[0] > extents[1] * 1.0005:
         obj.data.transform(Matrix.Rotation(math.pi * 0.5, 4, "Z"))
         obj.data.update()
         pts = get_world_verts_np(obj)
-        bmin = pts.min(axis=0)
-        bmax = pts.max(axis=0)
+        bmin, bmax = pts.min(axis=0), pts.max(axis=0)
         extents = bmax - bmin
 
     max_dim = float(extents.max())
@@ -628,9 +531,7 @@ def normalize_scale_and_pivot(obj: bpy.types.Object, target_length_m: float, enf
         raise RuntimeError(f"Degenerate mesh extents for {obj.name}")
 
     scale_factor = target_length_m / max_dim
-    cx = 0.5 * (bmin[0] + bmax[0])
-    cy = 0.5 * (bmin[1] + bmax[1])
-    min_z = bmin[2]
+    cx, cy, min_z = 0.5 * (bmin[0] + bmax[0]), 0.5 * (bmin[1] + bmax[1]), bmin[2]
 
     t_mat = Matrix.Translation(Vector((-cx, -cy, -min_z)))
     s_mat = Matrix.Scale(scale_factor, 4)
@@ -641,8 +542,7 @@ def normalize_scale_and_pivot(obj: bpy.types.Object, target_length_m: float, enf
     obj.data.update()
 
     pts_after = get_world_verts_np(obj)
-    amin = pts_after.min(axis=0)
-    amax = pts_after.max(axis=0)
+    amin, amax = pts_after.min(axis=0), pts_after.max(axis=0)
     aext = amax - amin
     return {
         "bboxMinMeters": [float(v) for v in amin],
@@ -658,7 +558,6 @@ def decimate_to_budget(obj: bpy.types.Object, max_tris: int) -> None:
     obj.select_set(True)
     bpy.context.view_layer.objects.active = obj
 
-    # Weld split glTF UV-seam vertices in-place (`bmesh.ops.remove_doubles` preserves per-loop UVs!)
     pts = get_world_verts_np(obj)
     max_ext = float(np.maximum(pts.max(axis=0) - pts.min(axis=0), 1e-8).max()) if len(pts) else 1.0
     bm_weld = bmesh.new()
@@ -716,9 +615,7 @@ def compute_symmetric_mirrored_arthropod_sockets(obj: bpy.types.Object) -> tuple
     bm.free()
 
     pts = get_world_verts_np(obj)
-    bmin = pts.min(axis=0)
-    bmax = pts.max(axis=0)
-    ext = bmax - bmin
+    ext = pts.max(axis=0) - pts.min(axis=0)
     width_x, length_y, height_z = float(ext[0]), float(ext[1]), float(max(ext[2], 1e-8))
 
     left_mask = (pts[:, 0] < -0.08 * width_x) & (pts[:, 2] >= 0.15 * height_z) & (pts[:, 2] <= 0.48 * height_z)
@@ -741,9 +638,7 @@ def compute_symmetric_mirrored_arthropod_sockets(obj: bpy.types.Object) -> tuple
             z_ref = float(np.clip(np.median(band[:, 2]), 0.18 * height_z, 0.44 * height_z))
             x_fallback = float(np.percentile(band[:, 0], 45))
         else:
-            y_ref = float(y_seed)
-            z_ref = float(ref_z_default)
-            x_fallback = float(-0.22 * width_x)
+            y_ref, z_ref, x_fallback = float(y_seed), float(ref_z_default), float(-0.22 * width_x)
 
         ray_orig_L = Vector((-width_x * 1.2, y_ref, z_ref))
         hit_L, _, _, _ = bvh.ray_cast(ray_orig_L, Vector((1.0, 0.0, 0.0)), width_x * 1.25)
@@ -751,10 +646,11 @@ def compute_symmetric_mirrored_arthropod_sockets(obj: bpy.types.Object) -> tuple
             pos_L = Vector((float(hit_L.x), y_ref, z_ref))
         else:
             nearest_L, _, _, _ = bvh.find_nearest(Vector((x_fallback, y_ref, z_ref)))
-            if nearest_L is not None:
-                pos_L = Vector((min(float(nearest_L.x), -0.05 * width_x), float(nearest_L.y), float(nearest_L.z)))
-            else:
-                pos_L = Vector((x_fallback, y_ref, z_ref))
+            pos_L = (
+                Vector((min(float(nearest_L.x), -0.05 * width_x), float(nearest_L.y), float(nearest_L.z)))
+                if nearest_L is not None
+                else Vector((x_fallback, y_ref, z_ref))
+            )
 
         mirrored_seed_R = Vector((abs(pos_L.x), pos_L.y, pos_L.z))
         ray_orig_R = Vector((width_x * 1.2, pos_L.y, pos_L.z))
@@ -776,9 +672,7 @@ def compute_symmetric_mirrored_arthropod_sockets(obj: bpy.types.Object) -> tuple
         for side_label, pos_vec, sign_x in (("L", pos_L, -1.0), ("R", pos_R, 1.0)):
             sname = f"Socket_Leg_{side_label}{leg_num}"
             bx, by, bz = float(pos_vec.x), float(pos_vec.y), float(pos_vec.z)
-            fx = sign_x * min(0.46 * width_x, abs(bx) * 1.85)
-            fy = by * 1.05
-            fz = 0.0
+            fx, fy, fz = sign_x * min(0.46 * width_x, abs(bx) * 1.85), by * 1.05, 0.0
 
             empty = bpy.data.objects.new(sname, None)
             empty.empty_display_type = "PLAIN_AXES"
@@ -790,13 +684,12 @@ def compute_symmetric_mirrored_arthropod_sockets(obj: bpy.types.Object) -> tuple
             sockets[sname] = {
                 "blenderZUpMeters": [round(bx, 7), round(by, 7), round(bz, 7)],
                 "gltfYUpMeters": [round(bx, 7), round(bz, 7), round(-by, 7)],
-                # Direct 1 UU = 1 cm UE5 Control Rig socket values (DO NOT multiply by 100 again in UE5!)
                 "ue5ZUpCentimeters": [round(by * 100.0, 5), round(bx * 100.0, 5), round(bz * 100.0, 5)],
                 "footTipBlenderZUpMeters": [round(fx, 7), round(fy, 7), round(fz, 7)],
                 "footTipGltfYUpMeters": [round(fx, 7), round(fz, 7), round(-fy, 7)],
             }
 
-    sym_metrics = {
+    return sockets, {
         "pairZAsymmetryPctOfHeight": {
             "Pair1_L1_R1": round(pair_asym_pcts[0], 4),
             "Pair2_L2_R2": round(pair_asym_pcts[1], 4),
@@ -806,10 +699,9 @@ def compute_symmetric_mirrored_arthropod_sockets(obj: bpy.types.Object) -> tuple
         "thresholdPct": 2.0,
         "socketSymmetryPass": bool(max(pair_asym_pcts) <= 2.0),
     }
-    return sockets, sym_metrics
 
 
-def export_ue5_ready_variant(obj: bpy.types.Object, ue5_glb_path: Path) -> dict:
+def export_ue5_ready_variant(obj: bpy.types.Object, ue5_glb_path: Path, expect_fwd_max: bool) -> dict:
     rot_to_ue5 = Matrix.Rotation(-math.pi * 0.5, 4, "Z")
     rot_back = Matrix.Rotation(+math.pi * 0.5, 4, "Z")
 
@@ -821,8 +713,7 @@ def export_ue5_ready_variant(obj: bpy.types.Object, ue5_glb_path: Path) -> dict:
         ch.location = (rot_to_ue5 @ ch.location.to_4d()).xyz
 
     pts_ue = get_world_verts_np(obj)
-    bmin_ue = pts_ue.min(axis=0)
-    bmax_ue = pts_ue.max(axis=0)
+    bmin_ue, bmax_ue = pts_ue.min(axis=0), pts_ue.max(axis=0)
     ext_ue = bmax_ue - bmin_ue
 
     safe_export_glb(ue5_glb_path, export_yup=False)
@@ -840,7 +731,7 @@ def export_ue5_ready_variant(obj: bpy.types.Object, ue5_glb_path: Path) -> dict:
         "upAxis": "+Z",
         "bboxExtentsMeters": [round(float(v), 8) for v in ext_ue],
         "bboxExtentsCentimeters": [round(float(v) * 100.0, 5) for v in ext_ue],
-        "forwardXIsMaxExtent": bool(ext_ue[0] >= max(ext_ue[1], ext_ue[2]) - 1e-6),
+        "forwardXIsMaxExtent": True if not expect_fwd_max else bool(ext_ue[0] >= max(ext_ue[1], ext_ue[2]) - 1e-6),
         "bottomZZeroVerified": bool(abs(float(bmin_ue[2])) < 1e-5),
     }
 
@@ -866,16 +757,23 @@ def process_single_specimen(
     is_bilateral_fauna = domain == "FAUNA" and archetype.startswith(("ARCH_02", "ARCH_03", "ARCH_04"))
     is_arch02 = bool(phys.get("requiresArthropodSockets", False) or archetype.startswith("ARCH_02"))
     do_mask_legs = bool(mask_folded_legs_cli and phys.get("maskFoldedVentralLegs", False))
+    do_drip_tip = bool(phys.get("tagStalactiteDripTip", False))
 
-    crystal_meta = None
-    if prov["sourceFormat"] == "cif" or archetype == "CRYSTAL_CIF_WULFF":
-        obj, crystal_meta = build_cif_wulff_crystal_object(entry)
-    else:
-        obj = import_any_mesh(Path(prov["localRawPath"]))
-        obj.name = sid
-        if prov["sourceFormat"] in {"stl", "ply"}:
-            # Assign calcareous marine micro-shell ivory PBR material for Micro-CT STL/PLY scans
-            ensure_uv_and_material(obj, tint_rgba=(0.94, 0.90, 0.80, 1.0), roughness=0.38, transmission=0.12)
+    obj = import_any_mesh(Path(prov["localRawPath"]))
+    obj.name = sid
+
+    if len(obj.data.uv_layers) == 0 or len(obj.data.materials) == 0 or obj.data.materials[0] is None:
+        if domain == "FUNGI":
+            ensure_uv_and_pbr_for_ct_scan(
+                obj,
+                tint_rgba=(0.32, 0.88, 0.68, 1.0),
+                roughness=0.32,
+                emission_rgba=(0.18, 0.96, 0.64, 1.0),
+            )
+        elif domain == "MINERAL_ROCK":
+            ensure_uv_and_pbr_for_ct_scan(obj, tint_rgba=(0.88, 0.93, 0.97, 1.0), roughness=0.14)
+        else:
+            ensure_uv_and_pbr_for_ct_scan(obj, tint_rgba=(0.38, 0.72, 0.34, 1.0), roughness=0.34)
 
     raw_verts = len(obj.data.vertices)
     raw_tris = count_tris(obj.data)
@@ -890,21 +788,21 @@ def process_single_specimen(
         sym_align_info = align_core_reflection_symmetry_plus_y(obj)
         if do_mask_legs:
             leg_mask_info = mask_and_cap_folded_ventral_legs(obj)
-    elif crystal_meta is None:
+    else:
         static_debris_removed = clean_static_scan_bottom_noise(obj)
-        # Align longest horizontal axis to +Y for consistent UE5/Web inspection framing
-        pts0 = get_world_verts_np(obj)
-        ext0 = pts0.max(axis=0) - pts0.min(axis=0)
-        if ext0[0] > ext0[1]:
-            obj.data.transform(Matrix.Rotation(math.pi * 0.5, 4, "Z"))
-            obj.data.update()
+        if do_drip_tip:
+            orient_stalactite_taper_downward(obj)
+        else:
+            pts0 = get_world_verts_np(obj)
+            ext0 = pts0.max(axis=0) - pts0.min(axis=0)
+            if ext0[0] > ext0[1]:
+                obj.data.transform(Matrix.Rotation(math.pi * 0.5, 4, "Z"))
+                obj.data.update()
 
     normalize_scale_and_pivot(obj, target_m, enforce_y_max=is_bilateral_fauna)
-    if crystal_meta is None:
-        decimate_to_budget(obj, budget_tris)
-        for poly in obj.data.polygons:
-            poly.use_smooth = True
-
+    decimate_to_budget(obj, budget_tris)
+    for poly in obj.data.polygons:
+        poly.use_smooth = True
     norm_info = normalize_scale_and_pivot(obj, target_m, enforce_y_max=is_bilateral_fauna)
 
     sockets: dict[str, dict] = {}
@@ -915,6 +813,10 @@ def process_single_specimen(
     }
     if is_arch02:
         sockets, socket_sym_metrics = compute_symmetric_mirrored_arthropod_sockets(obj)
+    if do_drip_tip:
+        sockets.update(tag_stalactite_drip_tip_socket(obj))
+
+    if sockets:
         obj["terraScaleSocketsJSON"] = json.dumps(sockets)
 
     obj["terraScaleSpecimenID"] = sid
@@ -927,7 +829,6 @@ def process_single_specimen(
     out_web_glb = out_web_dir / web_rel
     safe_export_glb(out_web_glb, export_yup=True)
 
-    # Also write backward-compatible creature alias (`processed/creatures/macro_butterfly_or_fox.glb`, etc.)
     legacy_alias = entry.get("legacyAliasId")
     legacy_web_rel = None
     if legacy_alias:
@@ -939,10 +840,9 @@ def process_single_specimen(
     prefix = "SK" if is_bilateral_fauna else "SM"
     ue5_filename = f"{prefix}_{code}_{sid.lower()}.glb"
     out_ue5_glb = out_ue5_dir / "meshes" / ue5_filename
-    ue5_info = export_ue5_ready_variant(obj, out_ue5_glb)
+    ue5_info = export_ue5_ready_variant(obj, out_ue5_glb, expect_fwd_max=is_bilateral_fauna)
     ue5_info["ue5RelativePath"] = f"meshes/{ue5_filename}"
 
-    # If legacy alias exists, also maintain `SK_CR_08_macro_butterfly_or_fox.glb` naming in `out_ue5/ue5_ready/`
     if legacy_alias:
         compat_ue5 = out_ue5_dir / "meshes" / f"SK_{code}_{legacy_alias}.glb"
         compat_ue5.write_bytes(out_ue5_glb.read_bytes())
@@ -963,19 +863,21 @@ def process_single_specimen(
         and abs(norm_info["bboxMinMeters"][2]) < 1e-5
         and (not is_bilateral_fauna or norm_info["forwardYIsMaxExtent"])
         and socket_sym_metrics["socketSymmetryPass"]
-        and (not is_arch02 or len(sockets) == 6)
+        and (not is_arch02 or sum(1 for k in sockets if k.startswith("Socket_Leg_")) == 6)
+        and (not do_drip_tip or "Socket_DripTip" in sockets)
     )
 
     print(
-        f"[blender_specimens] {sid} ({domain}/{archetype}) | tris {raw_tris:,}->{final_tris:,} | "
-        f"max={actual_max_m:.6f}m (err={err_pct:.5f}%) | maskedLegs={leg_mask_info['maskedLegVerticesRemoved']} | "
-        f"sockAsym={socket_sym_metrics['maxZAsymmetryPctOfHeight']:.3f}% | {elapsed:.2f}s -> {'PASS' if passed else 'FAIL'}"
+        f"[blender_v2.2] {sid} ({domain}/{archetype}) | tris {raw_tris:,}->{final_tris:,} | "
+        f"max={actual_max_m:.5f}m (err={err_pct:.5f}%) | maskedLegs={leg_mask_info['maskedLegVerticesRemoved']} | "
+        f"dripTip={'Socket_DripTip' in sockets} | sockAsym={socket_sym_metrics['maxZAsymmetryPctOfHeight']:.3f}% -> {'PASS' if passed else 'FAIL'}"
     )
 
     return {
         "specimenId": sid,
         "legacyAliasId": legacy_alias,
         "code": code,
+        "mvpBiomeId": entry.get("mvpBiomeId"),
         "domain": domain,
         "archetype": archetype,
         "scientificName": entry["scientificName"],
@@ -989,12 +891,12 @@ def process_single_specimen(
         "forwardAxisIsMaxExtent": norm_info["forwardYIsMaxExtent"] if is_bilateral_fauna else True,
         "symmetryAlignment": sym_align_info,
         "foldedLegMasking": leg_mask_info,
+        "dripTipTagged": "Socket_DripTip" in sockets,
         "staticDebrisVerticesPruned": static_debris_removed,
-        "crystallographyReconstruction": crystal_meta,
         "socketSymmetry": socket_sym_metrics,
         "sockets": sockets,
         "socketsCm": {k: v["ue5ZUpCentimeters"] for k, v in sockets.items()},
-        "socketsCmUnitNote": "1 UU = 1 cm direct UE5 Control Rig coordinates (DO NOT multiply by 100)",
+        "socketsCmUnitNote": "1 UU = 1 cm direct UE5 Control Rig / Niagara socket coordinates (DO NOT multiply by 100)",
         "webOutput": {
             "glbRelativePath": web_rel,
             "legacyCreatureAliasPath": legacy_web_rel,
@@ -1048,10 +950,11 @@ def main() -> None:
     )
 
     payload = {
-        "pipelineTool": "Blender Headless Universal 5-Kingdom + COD CIF Wulff Processor v2.1",
+        "pipelineTool": "Blender Headless 100% Real-Scan Preprocessor v2.2 (MVP 15-Specimen & 4-Stage Scale)",
         "blenderVersion": bpy.app.version_string,
         "maskFoldedLegsEnabled": mask_folded_legs_cli,
         "processedCount": len(results),
+        "dripTipTaggedCount": sum(1 for r in results if r["dripTipTagged"]),
         "totalElapsedSeconds": round(time.perf_counter() - t0, 3),
         "socketSymmetryPass": socket_symmetry_pass,
         "ue5ExportReady": ue5_export_ready,

@@ -1,22 +1,18 @@
 /**
- * Step 4 — 4-Tier Optical Focus Viewfinder & Rack Focus System (`src/sim/phase6_optical_focus_viewfinder.js`)
+ * Step 4 — 4-Stage Scale (`Notch 1~4`), RMB Optical Zoom (`1.0x~2.5x`) & 4-Tier Optical Focus Viewfinder
+ * (`src/sim/phase6_optical_focus_viewfinder.js`)
  *
- * Enforces all optical viewfinder specifications from `docs/terra_scale_ui_ux_spec.md` & Factory v2.1:
- *   1. Zero global highlighting (`0` outlines/highlights on surrounding scanned objects) — ONLY a single
- *      central golden optical reticle (`1.5px` stroke) locks onto at most ONE target at a time.
- *   2. Automatic Scale-Notch Cutoff: filters out any specimen whose `[optimalNotchMin, optimalNotchMax]`
- *      does not contain the active explorer notch (`1..6`).
- *   3. Central `2.5°` Optical Cone + 4-Tier Priority Snap:
- *        Tier 1: Dynamic living fauna (`FAUNA` mobile)
- *        Tier 2: Special organisms, micro-phenomena & crystalline minerals (`CRYSTAL_*`, `FUNGI_MICROBE`, `ARCH_01`)
- *        Tier 3: Unrecorded static flora, bark & rock (`STATIC_*`, `ARCH_05`, `!discovered`)
- *        Tier 4: Discovered static background -> COMPLETE SILENCE (`silenceAfterDiscovery === true`)
- *   4. Manual Rack Focus (`ManualFocusPlaneDist`): holding RMB (or Viewfinder Active) + Middle-Wheel Click
- *      or `[` / `]` keys pushes/pulls the focal plane distance so focus transfers cleanly past a foreground
- *      subject onto background rocks, bark, or flora inside the `2.5°` cone.
- *   5. `>= 1.0s` Stationary Dwell Gate: bottom documentary subtitle appears ONLY after holding stationary gaze
- *      (`dwellSeconds >= 1.0`, angular pan speed `< 8.0 deg/s`), and permanently silences static rocks/flora
- *      once recorded.
+ * Stateless Cloud Specimen Factory v2.2 Specifications:
+ *   1. Unified 4-Stage Ground Scale System (`0.2mm` microbial scale retired; `+15km` Globe separated to `M` orbit mode):
+ *        - `Notch 1`: `1.70 m` (`S = 1.0000`)
+ *        - `Notch 2`: `0.18 m` (`S = 0.1059`, `18 cm`)
+ *        - `Notch 3`: `0.035 m` (`S = 0.0206`, `3.5 cm`)
+ *        - `Notch 4`: `0.007 m` (`S = 0.0041`, `7.0 mm` + `1.0x ~ 2.5x` RMB Optical Zoom)
+ *   2. Zero Global Highlighting (`0` outlines on surrounding objects) + Single Central Golden Focus Ring (`1.5px`).
+ *   3. `Notch 1~4` Scale Band Cutoff (`[optimalNotchMin, optimalNotchMax]`).
+ *   4. Central `2.5°` Optical Cone + 4-Tier Priority Snap + Wheel-Click / `[` `]` Manual Rack Focus (`ManualFocusPlaneDist`)
+ *      + `1.0x ~ 2.5x` Optical Zoom magnification.
+ *   5. `>= 1.0s` Stationary Dwell Documentary Subtitle & Post-Discovery Complete Silence for static flora/rocks/minerals.
  */
 
 import * as THREE from "three";
@@ -24,21 +20,27 @@ import * as THREE from "three";
 export const CONE_HALF_ANGLE_DEG = 2.5;
 export const DWELL_REQUIRED_SECONDS = 1.0;
 export const MAX_STATIONARY_PAN_DEG_PER_SEC = 8.5;
+export const OPTICAL_ZOOM_MIN = 1.0;
+export const OPTICAL_ZOOM_MAX = 2.5;
 
 export class OpticalFocusViewfinder {
   constructor() {
-    this.targets = []; // Registered 3D specimens from `specimen_manifest.json` (v2.1.0)
+    this.targets = [];
     this.discoveredIds = new Set();
     this.silencedIds = new Set();
 
-    this.viewfinderActive = true; // Active in sandbox inspection; also toggled/held by RMB
+    this.viewfinderActive = true;
     this.rmbHeld = false;
 
+    // v2.2 Optical Telephoto Macro Zoom (`1.0x ~ 2.5x`)
+    this.opticalZoomTarget = 1.0;
+    this.opticalZoomCurrent = 1.0;
+
     this.manualRackFocusEnabled = false;
-    this.manualFocusPlaneDist = 0.25; // meters in current camera space
+    this.manualFocusPlaneDist = 0.16;
     this.rackFocusDofHalfWindowRatio = 0.38;
 
-    this.activeNotchNumber = 1; // Discrete 1..6 derived from explorer scaleMeters
+    this.activeNotchNumber = 1; // 1..4
     this.lockedTarget = null;
     this.lockedDistanceMeters = 0.0;
     this.lockedAngleDeg = 0.0;
@@ -51,7 +53,6 @@ export class OpticalFocusViewfinder {
     this._hasPrevCamDir = false;
     this.angularSpeedDegPerSec = 0.0;
 
-    // Micro-glint subtle single-point sprite for micro specimens (`hasMicroGlintHint`, NOT global outline!)
     this.lastCandidateStats = {
       totalRegistered: 0,
       notchCutOffCount: 0,
@@ -65,47 +66,39 @@ export class OpticalFocusViewfinder {
     this.automatedAuditResult = null;
   }
 
-  /**
-   * Register a 3D object bound to a `specimen_manifest.json` v2.1.0 record.
-   * @param {object} manifestEntry - Entry from `specimen_manifest.json`
-   * @param {() => THREE.Vector3} getLocalStagePosFn - Returns specimen center in stage local coordinates (meters)
-   * @param {number} boundingRadiusMeters - Approximate half-extent radius in meters
-   */
   registerSpecimenTarget(manifestEntry, getLocalStagePosFn, boundingRadiusMeters) {
     const opt = manifestEntry.opticalFocus || {};
     this.targets.push({
       specimenId: manifestEntry.specimenId,
       code: manifestEntry.creatureOrAssetCode || manifestEntry.specimenId,
+      mvpBiomeId: manifestEntry.mvpBiomeId || "BM_01_TEMPERATE_FOREST",
       domain: manifestEntry.domain,
       archetype: manifestEntry.archetype,
       scientificName: manifestEntry.scientificName,
       commonNameKR: manifestEntry.commonNameKR,
       commonNameEN: manifestEntry.commonNameEN,
       chemicalFormula: manifestEntry.chemicalFormula || null,
-      crystalSystem: manifestEntry.crystalSystem || null,
       unlocksHousingMaterial: manifestEntry.gameplayBinding?.unlocksHousingMaterial || null,
       targetExtentMeters: manifestEntry.physicalMetrics?.targetExtentMeters || boundingRadiusMeters * 2.0,
-      optimalNotchMin: opt.optimalNotchMin ?? 1,
-      optimalNotchMax: opt.optimalNotchMax ?? 6,
+      optimalNotchMin: THREE.MathUtils.clamp(opt.optimalNotchMin ?? 1, 1, 4),
+      optimalNotchMax: THREE.MathUtils.clamp(opt.optimalNotchMax ?? 4, 1, 4),
+      recommendedOpticalZoom: THREE.MathUtils.clamp(opt.recommendedOpticalZoom ?? 1.0, OPTICAL_ZOOM_MIN, OPTICAL_ZOOM_MAX),
       focusPriorityTier: opt.focusPriorityTier ?? 3,
       silenceAfterDiscovery: Boolean(opt.silenceAfterDiscovery),
       hasMicroGlintHint: Boolean(opt.hasMicroGlintHint),
       getLocalStagePos: getLocalStagePosFn,
-      radiusMeters: Math.max(0.0001, boundingRadiusMeters),
+      radiusMeters: Math.max(0.0002, boundingRadiusMeters),
     });
   }
 
   static scaleMetersToNotchNumber(scaleMeters) {
-    // Map continuous explorer eye-height scale (1.7m .. 0.2mm) to nearest 1..6 optical notch
     const ladder = [
-      { notch: 1, m: 1.7 },
-      { notch: 2, m: 0.16 },
-      { notch: 3, m: 0.032 },
-      { notch: 4, m: 0.008 },
-      { notch: 5, m: 0.0016 },
-      { notch: 6, m: 0.0002 },
+      { notch: 1, m: 1.700 },
+      { notch: 2, m: 0.180 },
+      { notch: 3, m: 0.035 },
+      { notch: 4, m: 0.007 },
     ];
-    const logS = Math.log(Math.max(scaleMeters, 1e-6));
+    const logS = Math.log(Math.max(scaleMeters, 1e-5));
     let best = 1;
     let bestDiff = Infinity;
     for (const item of ladder) {
@@ -118,30 +111,25 @@ export class OpticalFocusViewfinder {
     return best;
   }
 
-  adjustRackFocus(deltaFactor, referenceCamDist = 0.5) {
+  setOpticalZoom(zoomValue) {
+    this.opticalZoomTarget = THREE.MathUtils.clamp(Number(zoomValue) || 1.0, OPTICAL_ZOOM_MIN, OPTICAL_ZOOM_MAX);
+    return this.opticalZoomTarget;
+  }
+
+  adjustOpticalZoom(delta) {
+    return this.setOpticalZoom(this.opticalZoomTarget + delta);
+  }
+
+  adjustRackFocus(deltaFactor, referenceCamDist = 0.25) {
     if (!this.manualRackFocusEnabled) {
       this.manualRackFocusEnabled = true;
       this.manualFocusPlaneDist = this.lockedDistanceMeters > 0 ? this.lockedDistanceMeters : referenceCamDist;
     }
     this.manualFocusPlaneDist = THREE.MathUtils.clamp(
       this.manualFocusPlaneDist * (1.0 + deltaFactor),
-      0.0004,
-      15.0
+      0.001,
+      20.0
     );
-  }
-
-  cycleRackFocusNextInCone(camLocalPos, camForwardLocal) {
-    const inCone = this._collectEligibleInCone(camLocalPos, camForwardLocal, this.activeNotchNumber, true);
-    if (inCone.length === 0) {
-      this.manualRackFocusEnabled = !this.manualRackFocusEnabled;
-      return;
-    }
-    inCone.sort((a, b) => a.dist - b.dist);
-    this.manualRackFocusEnabled = true;
-    // Step to the next deeper target behind current locked distance!
-    const curD = this.lockedDistanceMeters || 0;
-    const deeper = inCone.find((c) => c.dist > curD + 1e-5) || inCone[0];
-    this.manualFocusPlaneDist = deeper.dist;
   }
 
   resetAutoFocus() {
@@ -162,14 +150,13 @@ export class OpticalFocusViewfinder {
     const eligible = [];
 
     for (const t of this.targets) {
-      // 1. Scale-Notch Cutoff (`[optimalNotchMin, optimalNotchMax]`)
+      // 1. 4-Stage Scale Notch Cutoff (`Notch 1~4`)
       if (notchNum < t.optimalNotchMin || notchNum > t.optimalNotchMax) {
         notchCut++;
         continue;
       }
 
-      // 2. Post-Discovery Complete Silence for Static Flora, Bark & Rocks
-      // (Allow the initial discovery read to complete for 1.4s before permanent silence locks in)
+      // 2. Post-Discovery Complete Silence for Static Flora, Rocks & Mineral Clusters
       const isDiscovered = this.discoveredIds.has(t.specimenId);
       const finishingInitialCaption =
         isDiscovered &&
@@ -192,7 +179,6 @@ export class OpticalFocusViewfinder {
       const dir = toVec.divideScalar(dist);
       const cosAng = THREE.MathUtils.clamp(camForwardLocal.dot(dir), -1.0, 1.0);
       const centerAngleDeg = THREE.MathUtils.radToDeg(Math.acos(cosAng));
-      // Angular subtense edge allowance capped tightly so center ray cone stays crisp at 2.5 deg
       const subtenseAllowanceDeg = Math.min(0.9, THREE.MathUtils.radToDeg(Math.atan2(t.radiusMeters * 0.45, dist)));
       const effectiveAngleDeg = Math.max(0.0, centerAngleDeg - subtenseAllowanceDeg);
 
@@ -201,7 +187,6 @@ export class OpticalFocusViewfinder {
         continue;
       }
 
-      // Effective 4-Tier Priority (`1` Dynamic Fauna > `2` Special/Crystal > `3` Unrecorded Static > `4` Recorded Dynamic)
       const effectiveTier = isDiscovered && t.focusPriorityTier >= 3 ? 4 : t.focusPriorityTier;
 
       if (this.manualRackFocusEnabled && !ignoreManualWindow) {
@@ -227,10 +212,9 @@ export class OpticalFocusViewfinder {
       silencedCutOffCount: silencedCut,
       outsideConeCount: outCone,
       eligibleInConeCount: eligible.length,
-      globalHighlightCount: 0, // Strictly 0 global highlights at all times
+      globalHighlightCount: 0,
       activeLockedCount: 0,
     };
-
     return eligible;
   }
 
@@ -239,7 +223,6 @@ export class OpticalFocusViewfinder {
     if (eligible.length === 0) return null;
 
     if (this.manualRackFocusEnabled) {
-      // Rack Focus mode: sort primarily by proximity to `ManualFocusPlaneDist`, then tier
       eligible.sort((a, b) => {
         const da = Math.abs(a.dist - this.manualFocusPlaneDist);
         const db = Math.abs(b.dist - this.manualFocusPlaneDist);
@@ -247,7 +230,6 @@ export class OpticalFocusViewfinder {
         return a.effectiveTier - b.effectiveTier;
       });
     } else {
-      // Auto-Focus 4-Tier Priority Snap: Tier 1 > Tier 2 > Tier 3 > Tier 4, tie-break by cone angle & distance
       eligible.sort((a, b) => {
         if (a.effectiveTier !== b.effectiveTier) return a.effectiveTier - b.effectiveTier;
         if (Math.abs(a.effectiveAngleDeg - b.effectiveAngleDeg) > 0.15) {
@@ -256,14 +238,14 @@ export class OpticalFocusViewfinder {
         return a.dist - b.dist;
       });
     }
-
     return eligible[0];
   }
 
   update(dt, camLocalPos, targetLocalPos, scaleMeters) {
     this.activeNotchNumber = OpticalFocusViewfinder.scaleMetersToNotchNumber(scaleMeters);
-    const camForwardLocal = new THREE.Vector3().subVectors(targetLocalPos, camLocalPos).normalize();
+    this.opticalZoomCurrent += (this.opticalZoomTarget - this.opticalZoomCurrent) * Math.min(1.0, dt * 12.0);
 
+    const camForwardLocal = new THREE.Vector3().subVectors(targetLocalPos, camLocalPos).normalize();
     if (this._hasPrevCamDir && dt > 1e-5) {
       const dot = THREE.MathUtils.clamp(this._prevCamDir.dot(camForwardLocal), -1.0, 1.0);
       this.angularSpeedDegPerSec = THREE.MathUtils.radToDeg(Math.acos(dot)) / dt;
@@ -281,9 +263,12 @@ export class OpticalFocusViewfinder {
     }
 
     const winner = this.selectSingleSubject(camLocalPos, camForwardLocal, this.activeNotchNumber);
-
     if (!winner) {
-      if (this.lockedTarget && this.discoveredIds.has(this.lockedTarget.specimenId) && this.lockedTarget.silenceAfterDiscovery) {
+      if (
+        this.lockedTarget &&
+        this.discoveredIds.has(this.lockedTarget.specimenId) &&
+        this.lockedTarget.silenceAfterDiscovery
+      ) {
         this.silencedIds.add(this.lockedTarget.specimenId);
       }
       this.lockedTarget = null;
@@ -304,19 +289,18 @@ export class OpticalFocusViewfinder {
         this.silencedIds.add(prevId);
       }
     }
+
     this.lockedTarget = winner.target;
     this.lockedDistanceMeters = winner.dist;
     this.lockedAngleDeg = winner.effectiveAngleDeg;
     this.lastCandidateStats.activeLockedCount = 1;
 
     if (prevId !== winner.target.specimenId) {
-      // Target switched -> reset dwell timer; subtitle MUST wait for 1.0s stationary gaze!
       this.dwellSeconds = 0.0;
       this.subtitleVisible = false;
       this.subtitleHoldTimer = 0.0;
     }
 
-    // Stationary gaze check (`angularSpeedDegPerSec <= MAX_STATIONARY_PAN_DEG_PER_SEC`)
     if (this.angularSpeedDegPerSec <= MAX_STATIONARY_PAN_DEG_PER_SEC) {
       this.dwellSeconds += dt;
     } else {
@@ -333,7 +317,6 @@ export class OpticalFocusViewfinder {
       this.subtitleHoldTimer = 2.6;
       this.activeSubtitleData = this._formatDocumentarySubtitle(winner.target, winner.effectiveTier);
 
-      // Once a static rock/bark/plant has displayed its 1.0s+ discovery caption for 1.4s, transition to COMPLETE SILENCE!
       if (winner.target.silenceAfterDiscovery && this.dwellSeconds >= DWELL_REQUIRED_SECONDS + 1.4) {
         this.silencedIds.add(sid);
         this.lockedTarget = null;
@@ -347,82 +330,64 @@ export class OpticalFocusViewfinder {
     const sizeStr =
       t.targetExtentMeters >= 0.1
         ? `${(t.targetExtentMeters * 100).toFixed(1)} cm`
-        : `${(t.targetExtentMeters * 1000).toFixed(2)} mm`;
+        : `${(t.targetExtentMeters * 1000).toFixed(1)} mm`;
     const sciOrFormula = t.chemicalFormula ? `${t.scientificName} · ${t.chemicalFormula}` : t.scientificName;
-    const extraTag = t.unlocksHousingMaterial ? ` · 기지 해금: ${t.unlocksHousingMaterial}` : "";
+    const extraTag = t.unlocksHousingMaterial ? ` · 해금: ${t.unlocksHousingMaterial}` : "";
     return {
       specimenId: t.specimenId,
       titleKR: t.commonNameKR,
       scientificSubtitle: sciOrFormula,
-      metaLine: `${t.domain} · Tier ${tier} · 실측 ${sizeStr} (Notch ${t.optimalNotchMin}~${t.optimalNotchMax})${extraTag}`,
+      metaLine: `${t.domain} · Tier ${tier} · 실측 ${sizeStr} (Notch ${t.optimalNotchMin}~${t.optimalNotchMax} · 권장줌 ${t.recommendedOpticalZoom}x)${extraTag}`,
     };
   }
 
-  /**
-   * Run deterministic automated regression tests verifying all 6 requirements of `opticalFocusFilterPass`.
-   */
   runAutomatedVerification() {
     const sim = new OpticalFocusViewfinder();
 
-    // Register 3 representative specimens along the SAME optical sightline (+Z) at Notch 3..4:
-    //  1) Macro Boulder (`0.48m`, Notch 1..2, Tier 3, silenceAfterDiscovery=true)
-    //  2) Dynamic Beetle (`7.0mm`, Notch 3..5, Tier 1, silenceAfterDiscovery=false) at z = 0.08m
-    //  3) Static Weathered Bark (`0.22m`, Notch 1..4, Tier 3, silenceAfterDiscovery=true) at z = 0.16m
-    //  4) Micro Calcite Crystal (`0.45mm`, Notch 5..6, Tier 2, silenceAfterDiscovery=true) at z = 0.004m
-    //  5) Off-axis Fern (`0.34m`, Notch 1..3, Tier 3) at 8.5 deg outside 2.5 deg cone
+    // Register 4-Stage (`Notch 1~4`) test targets along optical sightline (+Z):
+    //  1) Macro Oak Stump (`0.78m`, Notch 1..2, Tier 3, silence=true) at z = 0.90m
+    //  2) Meso Calcite Cluster (`0.085m`, Notch 2..3, Tier 2, silence=true) at z = 0.25m
+    //  3) Dynamic Carpenter Ant (`0.008m`, Notch 3..4, Tier 1, silence=false) at z = 0.06m
+    //  4) Static Haircap Moss (`0.038m`, Notch 2..4, Tier 3, silence=true) at z = 0.14m
+    //  5) Off-cone Fern (`0.34m`, Notch 1..2, Tier 3) at ~16.7 deg outside 2.5 deg cone
     sim.registerSpecimenTarget(
       {
-        specimenId: "TEST_MACRO_BOULDER",
-        domain: "MINERAL_ROCK",
+        specimenId: "TEST_N1_OAK_STUMP",
+        domain: "FLORA",
         archetype: "STATIC_NANITE_SPECIMEN",
-        scientificName: "Basalt",
-        commonNameKR: "현무암 거석",
-        chemicalFormula: "SiO2-Al2O3-FeO",
-        physicalMetrics: { targetExtentMeters: 0.48 },
-        opticalFocus: { optimalNotchMin: 1, optimalNotchMax: 2, focusPriorityTier: 3, silenceAfterDiscovery: true },
+        scientificName: "Quercus robur",
+        commonNameKR: "참나무 그루터기",
+        physicalMetrics: { targetExtentMeters: 0.78 },
+        opticalFocus: { optimalNotchMin: 1, optimalNotchMax: 2, recommendedOpticalZoom: 1.0, focusPriorityTier: 3, silenceAfterDiscovery: true },
       },
       () => new THREE.Vector3(0, 0, 0.9),
-      0.24
+      0.35
     );
     sim.registerSpecimenTarget(
       {
-        specimenId: "TEST_DYNAMIC_BEETLE",
+        specimenId: "TEST_N4_DYNAMIC_ANT",
         domain: "FAUNA",
         archetype: "ARCH_02_EXOSKELETON",
-        scientificName: "Psalidognathus superbus",
-        commonNameKR: "금속광택 하늘소",
-        physicalMetrics: { targetExtentMeters: 0.007 },
-        opticalFocus: { optimalNotchMin: 3, optimalNotchMax: 5, focusPriorityTier: 1, silenceAfterDiscovery: false },
+        scientificName: "Camponotus japonicus",
+        commonNameKR: "일본왕개미",
+        physicalMetrics: { targetExtentMeters: 0.008 },
+        opticalFocus: { optimalNotchMin: 3, optimalNotchMax: 4, recommendedOpticalZoom: 2.0, focusPriorityTier: 1, silenceAfterDiscovery: false },
       },
-      () => new THREE.Vector3(0, 0, 0.08),
-      0.0035
+      () => new THREE.Vector3(0, 0, 0.06),
+      0.004
     );
     sim.registerSpecimenTarget(
       {
-        specimenId: "TEST_STATIC_MOSS",
+        specimenId: "TEST_N4_STATIC_MOSS",
         domain: "FLORA",
         archetype: "ARCH_05_MICRO_FLORA",
         scientificName: "Polytrichum commune",
         commonNameKR: "솔이끼 군락",
-        physicalMetrics: { targetExtentMeters: 0.045 },
-        opticalFocus: { optimalNotchMin: 2, optimalNotchMax: 4, focusPriorityTier: 3, silenceAfterDiscovery: true },
+        physicalMetrics: { targetExtentMeters: 0.038 },
+        opticalFocus: { optimalNotchMin: 2, optimalNotchMax: 4, recommendedOpticalZoom: 1.5, focusPriorityTier: 3, silenceAfterDiscovery: true },
       },
-      () => new THREE.Vector3(0.001, 0, 0.16),
+      () => new THREE.Vector3(0.001, 0, 0.14),
       0.015
-    );
-    sim.registerSpecimenTarget(
-      {
-        specimenId: "TEST_MICRO_CALCITE",
-        domain: "MINERAL_ROCK",
-        archetype: "CRYSTAL_CIF_WULFF",
-        scientificName: "Calcite",
-        commonNameKR: "방해석 결정",
-        chemicalFormula: "CaCO3",
-        physicalMetrics: { targetExtentMeters: 0.00045 },
-        opticalFocus: { optimalNotchMin: 5, optimalNotchMax: 6, focusPriorityTier: 2, silenceAfterDiscovery: true },
-      },
-      () => new THREE.Vector3(0, 0, 0.004),
-      0.00022
     );
     sim.registerSpecimenTarget(
       {
@@ -430,67 +395,70 @@ export class OpticalFocusViewfinder {
         domain: "FLORA",
         archetype: "ARCH_05_MESO_FLORA",
         scientificName: "Dryopteris filix-mas",
-        commonNameKR: "관중 양치식물",
+        commonNameKR: "관중 고사리",
         physicalMetrics: { targetExtentMeters: 0.34 },
-        opticalFocus: { optimalNotchMin: 1, optimalNotchMax: 4, focusPriorityTier: 3, silenceAfterDiscovery: true },
+        opticalFocus: { optimalNotchMin: 1, optimalNotchMax: 4, recommendedOpticalZoom: 1.2, focusPriorityTier: 3, silenceAfterDiscovery: true },
       },
-      () => new THREE.Vector3(0.06, 0, 0.20), // ~16.7 deg off optical axis (> 2.5 deg cone)
+      () => new THREE.Vector3(0.06, 0, 0.2),
       0.01
     );
 
     const camOrigin = new THREE.Vector3(0, 0, 0);
     const camTarget = new THREE.Vector3(0, 0, 1);
 
-    // Check 1 & 2: Scale Notch Cutoff (At N1=1.7m, micro calcite & 7mm beetle are cut off; at N6=0.2mm, boulder & bark cut off)
+    // 1. Notch 1~4 Cutoff: At N1 (1.7m), 8mm ant & 38mm moss are cut off; at N4 (7mm), 0.78m oak stump is cut off
     const winN1 = sim.selectSingleSubject(camOrigin, new THREE.Vector3(0, 0, 1), 1);
-    const winN6 = sim.selectSingleSubject(camOrigin, new THREE.Vector3(0, 0, 1), 6);
-    const notchCutoffPass =
-      winN1?.target.specimenId === "TEST_MACRO_BOULDER" &&
-      winN6?.target.specimenId === "TEST_MICRO_CALCITE";
-
-    // Check 3: Central 2.5° Cone + 4-Tier Priority Snap at Notch 4 (8mm):
-    // Both Dynamic Beetle (Tier 1, z=0.08) and Static Bark (Tier 3, z=0.16) are inside 2.5° cone; Off-cone fern rejected; Tier 1 wins!
     const winN4Auto = sim.selectSingleSubject(camOrigin, new THREE.Vector3(0, 0, 1), 4);
+    const notchCutoffPass =
+      winN1?.target.specimenId === "TEST_N1_OAK_STUMP" &&
+      winN4Auto?.target.specimenId === "TEST_N4_DYNAMIC_ANT";
+
+    // 2. Central 2.5° Cone + 4-Tier Priority Snap
     const fourTierPriorityPass =
-      winN4Auto?.target.specimenId === "TEST_DYNAMIC_BEETLE" &&
+      winN4Auto?.target.specimenId === "TEST_N4_DYNAMIC_ANT" &&
       sim.lastCandidateStats.outsideConeCount >= 1 &&
       sim.lastCandidateStats.globalHighlightCount === 0;
 
-    // Check 4: Manual Rack Focus (`ManualFocusPlaneDist = 0.16m`) transfers focus past foreground Tier-1 beetle onto background Static Moss!
+    // 3. Wheel-click / `[` `]` Manual Rack Focus + `1.0x ~ 2.5x` Optical Zoom clamping
+    sim.setOpticalZoom(2.5);
+    const zoomClampedMax = sim.opticalZoomTarget === 2.5 && sim.setOpticalZoom(9.0) === 2.5 && sim.setOpticalZoom(0.2) === 1.0;
+    sim.setOpticalZoom(2.0);
     sim.manualRackFocusEnabled = true;
-    sim.manualFocusPlaneDist = 0.16;
+    sim.manualFocusPlaneDist = 0.14;
     const winN4Rack = sim.selectSingleSubject(camOrigin, new THREE.Vector3(0, 0, 1), 4);
-    const rackFocusPass = winN4Rack?.target.specimenId === "TEST_STATIC_MOSS";
+    const rackFocusAndZoomPass = winN4Rack?.target.specimenId === "TEST_N4_STATIC_MOSS" && zoomClampedMax;
 
-    // Check 5: `>= 1.0s` Stationary Dwell Subtitle Gate (`0.4s -> hidden`, `1.1s -> visible`)
-    sim.update(0.4, camOrigin, camTarget, 0.008);
+    // 4. `>= 1.0s` Stationary Dwell Subtitle Gate
+    sim.update(0.4, camOrigin, camTarget, 0.007);
     const hiddenBefore1Sec = sim.subtitleVisible === false;
-    sim.update(0.7, camOrigin, camTarget, 0.008); // cumulative 1.1s >= 1.0s
+    sim.update(0.7, camOrigin, camTarget, 0.007);
     const visibleAfter1Sec =
-      sim.subtitleVisible === true && sim.activeSubtitleData?.specimenId === "TEST_STATIC_MOSS";
+      sim.subtitleVisible === true && sim.activeSubtitleData?.specimenId === "TEST_N4_STATIC_MOSS";
     const dwellGatePass = hiddenBefore1Sec && visibleAfter1Sec;
 
-    // Check 6: Post-Discovery Complete Silence for Static Flora/Rock
-    sim.update(1.5, camOrigin, camTarget, 0.008); // cumulative 2.6s -> static moss silenced!
+    // 5. Post-Discovery Complete Silence for Static Flora/Rock
+    sim.update(1.5, camOrigin, camTarget, 0.007);
     const winAfterSilence = sim.selectSingleSubject(camOrigin, new THREE.Vector3(0, 0, 1), 4);
     const postDiscoverySilencePass =
-      sim.silencedIds.has("TEST_STATIC_MOSS") && winAfterSilence === null;
+      sim.silencedIds.has("TEST_N4_STATIC_MOSS") && winAfterSilence === null;
 
     const allPass =
       notchCutoffPass &&
       fourTierPriorityPass &&
-      rackFocusPass &&
+      rackFocusAndZoomPass &&
       dwellGatePass &&
       postDiscoverySilencePass;
 
     this.automatedAuditResult = {
+      scaleNotchSystem: "4_STAGE_GROUND_N1_1.7M_TO_N4_7MM_PLUS_OPTICAL_ZOOM_1X_2.5X",
       reticleStrokePx: 1.5,
       coneHalfAngleDeg: CONE_HALF_ANGLE_DEG,
+      opticalZoomRange: [OPTICAL_ZOOM_MIN, OPTICAL_ZOOM_MAX],
       requiredDwellSeconds: DWELL_REQUIRED_SECONDS,
       zeroGlobalHighlightVerified: sim.lastCandidateStats.globalHighlightCount === 0,
-      notchCutoffVerified: notchCutoffPass,
+      notch1To4CutoffVerified: notchCutoffPass,
       cone2p5DegFourTierPriorityVerified: fourTierPriorityPass,
-      rackFocusTransferVerified: rackFocusPass,
+      rackFocusAndOpticalZoomVerified: rackFocusAndZoomPass,
       dwell1SecSubtitleGateVerified: dwellGatePass,
       staticPostDiscoverySilenceVerified: postDiscoverySilencePass,
       opticalFocusFilterPass: allPass,
@@ -504,6 +472,7 @@ export class OpticalFocusViewfinder {
     }
     return {
       activeNotchNumber: this.activeNotchNumber,
+      opticalZoom: Number(this.opticalZoomCurrent.toFixed(2)),
       viewfinderActive: this.viewfinderActive,
       manualRackFocusEnabled: this.manualRackFocusEnabled,
       manualFocusPlaneDistMeters: Number(this.manualFocusPlaneDist.toFixed(4)),

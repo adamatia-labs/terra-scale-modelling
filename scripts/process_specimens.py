@@ -102,6 +102,7 @@ def audit_glb_trimesh(glb_path: Path, target_m: float, up_axis: int, check_fwd_a
         and len(getattr(g.visual, "uv", [])) > 0
         for g in scene.geometry.values()
     )
+    node_names = set(scene.graph.nodes)
     fwd_ok = True if check_fwd_axis is None else bool(float(extents[check_fwd_axis]) >= max_ext - 1e-5)
 
     return {
@@ -114,6 +115,7 @@ def audit_glb_trimesh(glb_path: Path, target_m: float, up_axis: int, check_fwd_a
         "forwardAxisIsMaxExtent": fwd_ok,
         "dimensionErrorPct": round(err_pct, 6),
         "uvVerified": has_uv,
+        "hasDripTipSocket": "Socket_DripTip" in node_names,
     }
 
 
@@ -215,6 +217,7 @@ def main() -> None:
             and audit_ue5["bottomZeroVerified"]
             and audit_ue5["forwardAxisIsMaxExtent"]
             and audit_ue5["dimensionErrorPct"] < 0.1
+            and (not spec["physicalMetrics"].get("tagStalactiteDripTip") or (audit_web["hasDripTipSocket"] and audit_ue5["hasDripTipSocket"]))
         )
         res["passed"] = item_ok
         all_audit_ok = all_audit_ok and item_ok
@@ -244,6 +247,7 @@ def main() -> None:
                 "archetype": spec["archetype"],
                 "optimalNotchMin": spec["opticalFocus"]["optimalNotchMin"],
                 "optimalNotchMax": spec["opticalFocus"]["optimalNotchMax"],
+                "recommendedOpticalZoom": spec["opticalFocus"].get("recommendedOpticalZoom", 1.0),
                 "focusPriorityTier": spec["opticalFocus"]["focusPriorityTier"],
                 "silenceAfterDiscovery": spec["opticalFocus"]["silenceAfterDiscovery"],
                 "unlocksHousingMaterial": spec["gameplayBinding"]["unlocksHousingMaterial"],
@@ -296,7 +300,7 @@ def main() -> None:
 
     # Save UE5 `DA_CreatureSpec` / `DA_SpecimenSpec` manifest
     ue5_manifest = {
-        "schemaVersion": "2.1.0",
+        "schemaVersion": "2.2.0",
         "dataAssetTarget": "DA_UniversalSpecimenSpec",
         "engineVersion": "Unreal Engine 5.4+",
         "coordinateSystem": "+X Forward, +Y Right, +Z Up",

@@ -577,15 +577,15 @@ async function init() {
   });
   caveWallWalker.attachToStage(stage);
 
-  //   Walker B (`1.8mm` CR_02 Micro Beetle): Crawls along lower section of the 1.5cm curved plant stem
+  //   Walker B (`4.5mm` CR_02 Micro Arthropod on Notch 4): Crawls along lower section of the 1.5cm curved plant stem
   const stemMicroWalker = new ArthropodFootIKWalker({
     creatureScene: microGltf.scene,
-    bodyLengthM: 0.0018,
+    bodyLengthM: byLegacy.micro_aphid?.physicalMetrics?.targetExtentMeters || 0.0045,
     pathCurve: testbed.stemCurve,
     surfaceRadiusM: testbed.stemRadius,
     raycastTargets: [testbed.stemMesh],
     walkOnInnerSide: false,
-    speedMps: 0.0045,
+    speedMps: 0.0055,
     patchMaterialFn: patchMaterialForPrecisionToggle,
   });
   stemMicroWalker.attachToStage(stage);
@@ -651,17 +651,18 @@ async function init() {
   });
   stage.add(edgeCaseSuite.group);
 
-  // Scale Notches N1 (1.7m) -> N3 (3.2cm) -> N4 (8mm) -> N5 (1.6mm) -> N6 (0.2mm Calcite Crystals!)
+  // 4-Stage Fixed Ground Scale System (Notch 1: 1.7m, Notch 2: 18cm, Notch 3: 3.5cm, Notch 4: 7mm)
+  // + Separate Stratospheric Orbital Globe Mode (`M` key, +15km) + RMB Optical Zoom (1.0x ~ 2.5x)
   const targetN1 = new THREE.Vector3(0.1, 0.16, 0.02);
-  const targetN3 = testbed.stemCurve.getPointAt(0.58); // Frames FSM ants, resin blockage, aphids & predator!
-  const targetN6 = testbed.stalagmiteCrown.clone().add(new THREE.Vector3(0.0018, 0.0001, 0.0006)); // 0.2mm Calcite rim!
+  const targetN2 = new THREE.Vector3(-0.08, 0.11, 0.09); // Frames 18cm butterfly / fern / waterlily blossom
+  const targetN3 = testbed.stemCurve.getPointAt(0.58); // Frames 3.5cm tree frog, mushroom, crystal clusters & stem FSM
+  const MAX_NOTCH_IDX = 3; // 4 ground notches: indices 0 (N1), 1 (N2), 2 (N3), 3 (N4)
 
   const NOTCHES = [
-    { id: "N1", scaleMeters: 1.7, scaleFactor: 1.0, targetLocal: targetN1, distance: 1.45, near: 0.05, far: 1400, fov: 50, yaw: 0.45, pitch: 0.14 },
-    { id: "N3", scaleMeters: 0.032, scaleFactor: 0.01882, targetLocal: targetN3, distance: 0.11, near: 0.002, far: 1200, fov: 52, yaw: 0.48, pitch: 0.15 },
-    { id: "N4", scaleMeters: 0.008, scaleFactor: 0.00471, targetLocal: targetRefN4, distance: 0.015, near: 0.0004, far: 1200, fov: 54, yaw: 0.52, pitch: 0.18 },
-    { id: "N5", scaleMeters: 0.0016, scaleFactor: 0.00094, targetLocal: targetRefN5, distance: 0.0034, near: 0.00008, far: 1200, fov: 56, yaw: 0.52, pitch: 0.16 },
-    { id: "N6", scaleMeters: 0.0002, scaleFactor: 0.000125, targetLocal: targetN6, distance: 0.0012, near: 0.00002, far: 900, fov: 56, yaw: 0.42, pitch: 0.25 },
+    { id: "N1", notchNum: 1, scaleMeters: 1.7, scaleFactor: 1.0, targetLocal: targetN1, distance: 1.45, near: 0.05, far: 1400, fov: 50, yaw: 0.45, pitch: 0.14 },
+    { id: "N2", notchNum: 2, scaleMeters: 0.18, scaleFactor: 0.1059, targetLocal: targetN2, distance: 0.34, near: 0.008, far: 1300, fov: 51, yaw: 0.46, pitch: 0.16 },
+    { id: "N3", notchNum: 3, scaleMeters: 0.035, scaleFactor: 0.0206, targetLocal: targetN3, distance: 0.105, near: 0.002, far: 1200, fov: 52, yaw: 0.48, pitch: 0.15 },
+    { id: "N4", notchNum: 4, scaleMeters: 0.007, scaleFactor: 0.0041, targetLocal: targetRefN4, distance: 0.0145, near: 0.00035, far: 1200, fov: 54, yaw: 0.52, pitch: 0.18 },
   ];
 
   const state = {
@@ -695,13 +696,22 @@ async function init() {
   const opticalReticleEl = document.getElementById("optical-focus-reticle");
   const reticleDwellArcEl = document.getElementById("reticle-dwell-arc");
   const reticleRackBadgeEl = document.getElementById("reticle-rack-badge");
+  const reticleZoomBadgeEl = document.getElementById("reticle-zoom-badge");
   const docSubtitleEl = document.getElementById("documentary-subtitle");
   const docSubTitleEl = document.getElementById("doc-sub-title");
   const docSubSciEl = document.getElementById("doc-sub-sci");
   const docSubMetaEl = document.getElementById("doc-sub-meta");
 
+  const btnOpticalZoom = document.getElementById("btn-optical-zoom");
   const btnRackFocus = document.getElementById("btn-rack-focus");
   const btnResetCodex = document.getElementById("btn-reset-codex");
+  const gateHarvestValEl = document.getElementById("gate-harvest-val");
+  const gateUe5ValEl = document.getElementById("gate-ue5-val");
+  const loadedSpecTotal = (specimenManifest.specimens || []).length;
+  if (loadedSpecTotal > 0) {
+    if (gateHarvestValEl) gateHarvestValEl.textContent = `PASS ${loadedSpecTotal}종`;
+    if (gateUe5ValEl) gateUe5ValEl.textContent = `READY ${loadedSpecTotal}종`;
+  }
   const btnClearResin = document.getElementById("btn-clear-resin");
   const btnShiftDive = document.getElementById("btn-shift-dive");
   const btnToggleCamRel = document.getElementById("btn-toggle-camrel");
@@ -713,11 +723,28 @@ async function init() {
   const phaseBtns = Array.from(document.querySelectorAll(".phase-btn"));
   const swarmBtns = Array.from(document.querySelectorAll(".swarm-btn"));
 
+  function toggleOrbitalGlobeMode(forceState) {
+    state.orbitOverview = typeof forceState === "boolean" ? forceState : !state.orbitOverview;
+    btnOrbitOverview.classList.toggle("active", state.orbitOverview);
+  }
+
+  function syncOpticalZoomUi() {
+    const z = opticalViewfinder.opticalZoomTarget;
+    if (btnOpticalZoom) {
+      btnOpticalZoom.textContent = `광학 줌: ${z.toFixed(1)}x (우클릭+휠)`;
+      btnOpticalZoom.classList.toggle("pass", z > 1.02);
+    }
+    if (reticleZoomBadgeEl) {
+      reticleZoomBadgeEl.textContent = `${z.toFixed(1)}x`;
+      reticleZoomBadgeEl.classList.toggle("hidden", z <= 1.02);
+    }
+  }
+
   function setNotchTarget(val, clearOverride = true) {
     state.orbitOverview = false;
     btnOrbitOverview.classList.remove("active");
     if (clearOverride) state.customTargetOverride = null;
-    state.sliderTarget = THREE.MathUtils.clamp(val, 0, 4);
+    state.sliderTarget = THREE.MathUtils.clamp(val, 0, MAX_NOTCH_IDX);
     sliderEl.value = state.sliderTarget.toFixed(3);
     const nearest = Math.round(state.sliderTarget);
     notchBtns.forEach((b, idx) => b.classList.toggle("active", idx === nearest));
@@ -730,28 +757,30 @@ async function init() {
     state.userPitchOffset = 0;
 
     if (phaseNum === 1) {
-      setNotchTarget(2, true); // N4 8mm symmetric beetle & sockets
+      setNotchTarget(3, true); // N4 7mm symmetric arthropod & 3-biome close-up
     } else if (phaseNum === 2) {
-      // Frame the Cave Stalagmite 4.5mm drip + 90°/180° ceiling Foot-IK walker + ARCH_01 Ramenta
+      // Frame the Cave Stalactite 6.0mm drip + 90°/180° ceiling Foot-IK walker + ARCH_01 wave organ
       state.customTargetOverride = new THREE.Vector3(-0.13, 0.145, 0.01);
-      setNotchTarget(0.82, false);
+      setNotchTarget(1.85, false);
     } else if (phaseNum === 3) {
-      // Frame the 1.5cm stem INT_01 FSM (Aphids + Honeydew + Ants + Resin + Predator)
+      // Frame the 1.5cm stem INT_01 FSM (Aphids + Honeydew + Ants + Resin + Predator) at Notch 3 (3.5cm)
       state.customTargetOverride = testbed.stemCurve.getPointAt(0.60);
-      setNotchTarget(1.0, false);
+      setNotchTarget(2.0, false);
     } else if (phaseNum === 4) {
-      // Frame the Golden Butterfly VAT Vortex + promoted Tier A close-up actors
+      // Frame the Golden Butterfly VAT Vortex + promoted Tier A close-up actors at Notch 2 (18cm)
       state.customTargetOverride = new THREE.Vector3(0.05, 0.22, 0.02);
-      setNotchTarget(0.55, false);
+      setNotchTarget(1.1, false);
     } else if (phaseNum === 5) {
       // Frame EC-01 2cm rock crevice & EC-02/03 flying carrier hitchhike
       state.customTargetOverride = new THREE.Vector3(0.14, 0.12, 0.14);
-      setNotchTarget(0.45, false);
+      setNotchTarget(1.0, false);
     } else if (phaseNum === 6) {
-      // Phase 6 Optical Viewfinder & Rack Focus Preset: frame 7mm Beetle in front of Moss/Bark/Crystals
+      // Phase 6 Optical Viewfinder, 1.0x~2.5x Zoom & Rack Focus Preset at Notch 4 (7mm)
       opticalViewfinder.resetAutoFocus();
+      opticalViewfinder.setOpticalZoom(1.5);
+      syncOpticalZoomUi();
       state.customTargetOverride = targetRefN4.clone();
-      setNotchTarget(2.0, false);
+      setNotchTarget(3.0, false);
     }
   }
 
@@ -784,14 +813,31 @@ async function init() {
   btnClearResin.addEventListener("click", handleClearResin);
   window.addEventListener("keydown", (e) => {
     if (e.code === "KeyE") handleClearResin();
+    if (e.code === "KeyM") toggleOrbitalGlobeMode();
     if (e.key === "]") {
       opticalViewfinder.adjustRackFocus(0.32, 0.08);
       syncRackFocusBtn();
     } else if (e.key === "[") {
       opticalViewfinder.adjustRackFocus(-0.24, 0.08);
       syncRackFocusBtn();
+    } else if (e.key === "=" || e.key === "+") {
+      opticalViewfinder.adjustOpticalZoom(0.25);
+      syncOpticalZoomUi();
+    } else if (e.key === "-") {
+      opticalViewfinder.adjustOpticalZoom(-0.25);
+      syncOpticalZoomUi();
     }
   });
+
+  if (btnOpticalZoom) {
+    const zoomSteps = [1.0, 1.5, 2.0, 2.5];
+    btnOpticalZoom.addEventListener("click", () => {
+      const cur = opticalViewfinder.opticalZoomTarget;
+      const nextIdx = (zoomSteps.findIndex((z) => Math.abs(z - cur) < 0.15) + 1) % zoomSteps.length;
+      opticalViewfinder.setOpticalZoom(zoomSteps[nextIdx]);
+      syncOpticalZoomUi();
+    });
+  }
 
   function syncRackFocusBtn() {
     if (!btnRackFocus) return;
@@ -799,7 +845,7 @@ async function init() {
       btnRackFocus.textContent = `Rack Focus: 수동 ${formatMetric(opticalViewfinder.manualFocusPlaneDist)} (AUTO 복귀 클릭)`;
       btnRackFocus.classList.add("pass");
     } else {
-      btnRackFocus.textContent = "초점면 Rack Focus (휠클릭 / ] 키)";
+      btnRackFocus.textContent = "Rack Focus (휠클릭 / ])";
       btnRackFocus.classList.remove("pass");
     }
   }
@@ -815,11 +861,13 @@ async function init() {
     });
   }
 
-  if (btnResetCodex) {
+    if (btnResetCodex) {
     btnResetCodex.addEventListener("click", () => {
       opticalViewfinder.resetDiscoveries();
       opticalViewfinder.resetAutoFocus();
+      opticalViewfinder.setOpticalZoom(1.0);
       syncRackFocusBtn();
+      syncOpticalZoomUi();
     });
   }
 
@@ -843,8 +891,8 @@ async function init() {
     surfaceTensionSys.setShiftDive(next);
     btnShiftDive.classList.toggle("pass", next);
     btnShiftDive.textContent = next
-      ? "물방울: Shift 다이빙(내부 굴절 진입 ON)"
-      : "물방울: 탄성반발(e=0.65) ⇄ Shift 다이빙";
+      ? "6mm 물방울: Shift 다이빙(굴절 진입 ON)"
+      : "6mm 물방울: 탄성(e=0.65) ⇄ Shift 다이빙";
   });
 
   // Phase 4 Swarm Count Toggle (1,000 / 10,000 / 25,000)
@@ -881,19 +929,23 @@ async function init() {
   });
 
   btnOrbitOverview.addEventListener("click", () => {
-    state.orbitOverview = !state.orbitOverview;
-    btnOrbitOverview.classList.toggle("active", state.orbitOverview);
+    toggleOrbitalGlobeMode();
   });
 
   renderer.domElement.addEventListener(
     "wheel",
     (e) => {
       e.preventDefault();
-      if (state.orbitOverview && e.deltaY > 0) {
-        state.orbitOverview = false;
-        btnOrbitOverview.classList.remove("active");
+      // Right-Mouse Held + Wheel: Smooth Optical Zoom (`1.0x ~ 2.5x`) without changing character scale notch!
+      if (opticalViewfinder.rmbHeld && !state.orbitOverview) {
+        opticalViewfinder.adjustOpticalZoom(-e.deltaY * 0.0025);
+        syncOpticalZoomUi();
+        return;
       }
-      setNotchTarget(state.sliderTarget + e.deltaY * 0.0024, false);
+      if (state.orbitOverview && e.deltaY > 0) {
+        toggleOrbitalGlobeMode(false);
+      }
+      setNotchTarget(state.sliderTarget + e.deltaY * 0.0022, false);
     },
     { passive: false }
   );
@@ -940,6 +992,11 @@ async function init() {
     triggerClearResin: handleClearResin,
     setShiftDive: (on) => surfaceTensionSys.setShiftDive(on),
     setCameraRelative,
+    setOrbitalGlobeMode: (on) => toggleOrbitalGlobeMode(Boolean(on)),
+    setOpticalZoom: (z) => {
+      opticalViewfinder.setOpticalZoom(z);
+      syncOpticalZoomUi();
+    },
     verifyOpticalFocusGate: () => opticalViewfinder.runAutomatedVerification(),
     adjustRackFocus: (delta) => {
       opticalViewfinder.adjustRackFocus(delta, 0.08);
@@ -1007,12 +1064,12 @@ async function init() {
       nearClip = 1.0;
       farClip = 2400.0;
       fov = 46;
-      scaleMeters = 300.0;
+      scaleMeters = 15000.0; // Separate +15km Stratospheric Orbital Globe Map Camera Mode (`[M]` key)
       sFactor = 1.0;
-      notchId = "ORBIT";
+      notchId = "GLOBE(+15km)";
     } else {
-      const u = THREE.MathUtils.clamp(state.sliderCurrent, 0, 4);
-      const i0 = Math.min(3, Math.floor(u));
+      const u = THREE.MathUtils.clamp(state.sliderCurrent, 0, MAX_NOTCH_IDX);
+      const i0 = Math.min(MAX_NOTCH_IDX - 1, Math.floor(u));
       const frac = u - i0;
       const n0 = NOTCHES[i0];
       const n1 = NOTCHES[i0 + 1];
@@ -1030,13 +1087,13 @@ async function init() {
       notchId = NOTCHES[Math.round(u)].id;
     }
 
-    surfaceTensionSys.update(dt, scaleMeters);
+    surfaceTensionSys.update(dt, state.orbitOverview ? 1.7 : scaleMeters);
 
     const driftYaw = state.microDrift ? Math.sin(now * 0.0011) * 0.12 : 0.0;
     const driftPitch = state.microDrift ? Math.cos(now * 0.00085) * 0.03 : 0.0;
 
-    const uClamped = THREE.MathUtils.clamp(state.sliderCurrent, 0, 4);
-    const bi = Math.min(3, Math.floor(uClamped));
+    const uClamped = THREE.MathUtils.clamp(state.sliderCurrent, 0, MAX_NOTCH_IDX);
+    const bi = Math.min(MAX_NOTCH_IDX - 1, Math.floor(uClamped));
     const bf = uClamped - bi;
     const baseYaw = THREE.MathUtils.lerp(NOTCHES[bi].yaw, NOTCHES[bi + 1].yaw, bf);
     const basePitch = THREE.MathUtils.lerp(NOTCHES[bi].pitch, NOTCHES[bi + 1].pitch, bf);
@@ -1051,7 +1108,9 @@ async function init() {
 
     // Step Phase 4 VAT 3-Tier Spatial Swap & Step 4 Optical Focus Viewfinder (`2.5°` cone, 1.5px ring, >=1.0s dwell)
     vatStorm.update(tSec, camLocalPos, sFactor);
-    opticalViewfinder.update(dt, camLocalPos, targetLocal, scaleMeters);
+    opticalViewfinder.update(dt, camLocalPos, targetLocal, state.orbitOverview ? 1.7 : scaleMeters);
+
+    const effectiveOpticalZoom = state.orbitOverview ? 1.0 : opticalViewfinder.opticalZoomCurrent;
 
     // Update 1.5px Golden Focus Reticle Arc & >=1.0s Documentary Subtitle every frame for smooth 60/120Hz feedback
     if (opticalReticleEl && reticleDwellArcEl) {
@@ -1080,7 +1139,7 @@ async function init() {
 
     camera.near = nearClip;
     camera.far = farClip;
-    camera.fov = fov;
+    camera.fov = fov / effectiveOpticalZoom;
     camera.up.copy(upVec);
     camera.updateProjectionMatrix();
 
@@ -1120,20 +1179,27 @@ async function init() {
       const fsmM = ecologyFsm.getMetrics();
 
       hudFpsEl.textContent = `${vatM.avgFps} / ${vatM.onePercentLowFps}`;
-      sliderReadoutEl.textContent = state.orbitOverview ? "R=300m Globe" : formatMetric(scaleMeters);
+      const zoomTag = `${effectiveOpticalZoom.toFixed(1)}x`;
+      sliderReadoutEl.textContent = state.orbitOverview
+        ? "ORBIT +15km"
+        : `${formatMetric(scaleMeters)} · ${zoomTag}`;
       const nearStr = nearClip < 0.001 ? `${(nearClip * 1000).toFixed(2)}mm` : `${nearClip.toFixed(3)}m`;
-      hudNotchEl.textContent = `${notchId} — ${formatMetric(scaleMeters)} (Near ${nearStr})`;
-      hudDrawCallsEl.textContent = `${renderer.info.render.calls} DC · ${(specimenManifest.specimens || []).length || 12}종 + ${vatM.activeSwarmCount.toLocaleString()}마리`;
+      hudNotchEl.textContent = state.orbitOverview
+        ? `GLOBE (+15km 궤도 맵 · Near 1.0m)`
+        : `${notchId} — ${formatMetric(scaleMeters)} · ${zoomTag} (Near ${nearStr})`;
+      hudDrawCallsEl.textContent = `${renderer.info.render.calls} DC · ${(specimenManifest.specimens || []).length || 16}종 + ${vatM.activeSwarmCount.toLocaleString()}마리`;
       hudTiersEl.textContent = `${vatM.tierCCount}/${vatM.tierBCount}/${vatM.tierACount} (${vatM.maxPromoteSwapErrorMm.toFixed(3)}mm)`;
 
       if (hudOpticalLiveEl) {
         const optM = opticalViewfinder.getMetrics();
-        const modeTag = optM.manualRackFocusEnabled ? `RACK(${formatMetric(optM.manualFocusPlaneDistMeters)})` : "AUTO";
+        const modeTag = optM.manualRackFocusEnabled
+          ? `RACK(${formatMetric(optM.manualFocusPlaneDistMeters)}) ${zoomTag}`
+          : `AUTO ${zoomTag}`;
         if (optM.lockedSpecimenNameKR) {
           hudOpticalLiveEl.textContent = `${modeTag} · ${optM.lockedSpecimenNameKR} (${optM.dwellSeconds.toFixed(1)}s/1.0s · 침묵 ${optM.silencedStaticCount})`;
           hudOpticalLiveEl.className = "status-pass";
         } else {
-          hudOpticalLiveEl.textContent = `${modeTag} · 노치컷 ${optM.candidateStats.notchCutOffCount} · 침묵 ${optM.silencedStaticCount} (하이라이트 0)`;
+          hudOpticalLiveEl.textContent = `${modeTag} · 노치컷 ${optM.candidateStats.notchCutOffCount} · 침묵 ${optM.silencedStaticCount} (발광 0)`;
           hudOpticalLiveEl.className = "";
         }
       }

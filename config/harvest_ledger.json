@@ -1,7 +1,7 @@
 {
-  "schemaVersion": "2.1.0",
+  "schemaVersion": "2.2.0",
   "description": "Lightweight SHA-256 & provenance ledger for Zero-Local Stateless Cloud Specimen Factory (no binary blobs stored in Git).",
-  "lastUpdated": "2026-12-23T14:40:18+0900",
+  "lastUpdated": "2026-12-23T15:51:43+0900",
   "entries": {
     "mtfuji_surugatrench_z9_453_202": {
       "domain": "TERRAIN_GIS",
@@ -11,31 +11,17 @@
       "bytes": 234022,
       "sourceUrl": "https://s3.amazonaws.com/elevation-tiles-prod/geotiff/9/453/202.tif"
     },
-    "SP_MICROBE_MC01_FORAM_TEST": {
-      "domain": "FUNGI_MICROBE",
-      "provider": "zenodo_rest",
-      "license": "CC0-1.0",
-      "sha256": "1244ff0550d4d2a7f2967eba4ac925aef05bfc4a375d585b90f1fc4c9c64b954",
-      "bytes": 5252734,
-      "sourceUrl": "https://zenodo.org/records/6970245"
-    },
-    "SP_FLORA_FL01_MOSS_CARPET": {
+    "SP_FLORA_FL04_OAK_STUMP": {
+      "mvpBiomeId": "BM_01_TEMPERATE_FOREST",
       "domain": "FLORA",
       "provider": "polyhaven_rest",
       "license": "CC0-1.0",
-      "sha256": "36fe6cb9889abb33f4dbee402928e260a3e7dfaec043d39b80b1e3afff684f65",
-      "bytes": 1714196,
-      "sourceUrl": "https://polyhaven.com/a/moss_01"
-    },
-    "SP_FLORA_FL02_WOODLAND_FERN": {
-      "domain": "FLORA",
-      "provider": "polyhaven_rest",
-      "license": "CC0-1.0",
-      "sha256": "33974295ee19670af4877705fc7d91f33f42d6302f0d44a625e072271223031f",
-      "bytes": 1973772,
-      "sourceUrl": "https://polyhaven.com/a/fern_02"
+      "sha256": "9c66ba87d693f35eb404acaa96e0eeff831c295b61a0a903795584cbcc3527c9",
+      "bytes": 5711026,
+      "sourceUrl": "https://polyhaven.com/a/tree_stump_01"
     },
     "SP_FLORA_FL03_WEATHERED_BARK": {
+      "mvpBiomeId": "BM_01_TEMPERATE_FOREST",
       "domain": "FLORA",
       "provider": "polyhaven_rest",
       "license": "CC0-1.0",
@@ -43,47 +29,44 @@
       "bytes": 9724164,
       "sourceUrl": "https://polyhaven.com/a/bark_debris_01"
     },
-    "SP_ROCK_RK01_BASALT_BOULDER": {
-      "domain": "MINERAL_ROCK",
+    "SP_FLORA_FL02_WOODLAND_FERN": {
+      "mvpBiomeId": "BM_01_TEMPERATE_FOREST",
+      "domain": "FLORA",
       "provider": "polyhaven_rest",
       "license": "CC0-1.0",
-      "sha256": "51487934db898b4c24072780a451e34eca5c02e3ada24a62bbc600bbc4019e92",
-      "bytes": 7543338,
-      "sourceUrl": "https://polyhaven.com/a/boulder_01"
+      "sha256": "33974295ee19670af4877705fc7d91f33f42d6302f0d44a625e072271223031f",
+      "bytes": 1973772,
+      "sourceUrl": "https://polyhaven.com/a/fern_02"
     },
-    "SP_MINERAL_MN01_CALCITE_CIF": {
-      "domain": "MINERAL_ROCK",
-      "provider": "cod_cif",
+    "SP_FLORA_FL01_MOSS_CARPET": {
+      "mvpBiomeId": "BM_01_TEMPERATE_FOREST",
+      "domain": "FLORA",
+      "provider": "polyhaven_rest",
       "license": "CC0-1.0",
-      "sha256": "6e832491a56186b49dbec005ddcb96f0a2accf641d55174a8e09b2b1781dd64c",
-      "bytes": 2464,
-      "sourceUrl": "https://www.crystallography.net/cod/1010928.cif"
+      "sha256": "36fe6cb9889abb33f4dbee402928e260a3e7dfaec043d39b80b1e3afff684f65",
+      "bytes": 1714196,
+      "sourceUrl": "https://polyhaven.com/a/moss_01"
     },
-    "SP_MINERAL_MN02_QUARTZ_CIF": {
-      "domain": "MINERAL_ROCK",
-      "provider": "cod_cif",
-      "license": "CC0-1.0",
-      "sha256": "0a3b264cd99a4f78729cb77191fe326b460d3da5c26eb1a90452bc79c5b7e48e",
-      "bytes": 2383,
-      "sourceUrl": "https://www.crystallography.net/cod/9005017.cif"
-    },
-    "SP_MINERAL_MN03_OLIVINE_CIF": {
-      "domain": "MINERAL_ROCK",
-      "provider": "cod_cif",
-      "license": "CC0-1.0",
-      "sha256": "ef13ee527319c28b29139e273f20d143acf4fba9023f8f7bda877d6e59689d7e",
-      "bytes": 2466,
-      "sourceUrl": "https://www.crystallography.net/cod/9000319.cif"
-    },
-    "SP_FAUNA_CR08_LITHODIDAE": {
+    "SP_FAUNA_CR01_BUTTERFLY_SCAN": {
+      "mvpBiomeId": "BM_01_TEMPERATE_FOREST",
       "domain": "FAUNA",
-      "provider": "smithsonian_3d",
-      "license": "CC0-1.0",
-      "sha256": "8cfb6aede6c62aebffac737bd836da9cd31a7933a54884739db40df915b6b619",
-      "bytes": 2793816,
-      "sourceUrl": "https://3d-api.si.edu/content/document/3d_package:451bcb49-01f9-4030-9d89-6f976b64572b/Lithodidae-150k-2048-medium.glb"
+      "provider": "zenodo_rest",
+      "license": "CC-BY-4.0",
+      "sha256": "ec9e2b4295556de26f92c8b08d663c498e475411f8e8e6b2be76ff7a2d29237c",
+      "bytes": 4302440,
+      "sourceUrl": "https://zenodo.org/records/10344465"
+    },
+    "SP_FAUNA_CR03_MACRO_ANT": {
+      "mvpBiomeId": "BM_01_TEMPERATE_FOREST",
+      "domain": "FAUNA",
+      "provider": "zenodo_rest",
+      "license": "CC-BY-4.0",
+      "sha256": "a81c670bbfd24f8457dd640987cac04a309c4c675b43fb4a1538c2f74ed263a8",
+      "bytes": 17441832,
+      "sourceUrl": "https://zenodo.org/records/10378818"
     },
     "SP_FAUNA_CR14_PSALIDOGNATHUS": {
+      "mvpBiomeId": "BM_01_TEMPERATE_FOREST",
       "domain": "FAUNA",
       "provider": "smithsonian_3d",
       "license": "CC0-1.0",
@@ -92,6 +75,7 @@
       "sourceUrl": "https://3d-api.si.edu/content/document/3d_package:991f0339-b7bd-4fe1-8ab2-85cd5ae038fb/Psalidognathus_superbus-150k-2048-medium.glb"
     },
     "SP_FAUNA_CR02_JULODIS": {
+      "mvpBiomeId": "BM_01_TEMPERATE_FOREST",
       "domain": "FAUNA",
       "provider": "smithsonian_3d",
       "license": "CC0-1.0",
@@ -99,13 +83,86 @@
       "bytes": 1249156,
       "sourceUrl": "https://3d-api.si.edu/content/document/3d_package:4cc2228f-6772-4878-971d-04e4893c94cd/Julodis_undetermined-150k-2048-medium.glb"
     },
-    "SP_FAUNA_CR25_BALANUS_CLUSTER": {
+    "SP_MINERAL_MN04_KARST_STALACTITE": {
+      "mvpBiomeId": "BM_07_KARST_CAVE",
+      "domain": "MINERAL_ROCK",
+      "provider": "zenodo_rest",
+      "license": "CC0-1.0",
+      "sha256": "8f1da0e485c5cf53844e5b00333858f5df242b2dcc9addbc7c4ca4715df93e2d",
+      "bytes": 1520144,
+      "sourceUrl": "https://zenodo.org/records/21355670"
+    },
+    "SP_MINERAL_MN02_QUARTZ_CLUSTER": {
+      "mvpBiomeId": "BM_07_KARST_CAVE",
+      "domain": "MINERAL_ROCK",
+      "provider": "zenodo_rest",
+      "license": "CC0-1.0",
+      "sha256": "da9855db19e13a522ab78f6fb86439ca7bc8c0eca384b8bf6bd2fdf94c09d084",
+      "bytes": 2527368,
+      "sourceUrl": "https://zenodo.org/records/21530505"
+    },
+    "SP_MINERAL_MN01_CALCITE_CLUSTER": {
+      "mvpBiomeId": "BM_07_KARST_CAVE",
+      "domain": "MINERAL_ROCK",
+      "provider": "polyhaven_rest",
+      "license": "CC0-1.0",
+      "sha256": "c3b992a7622e94f7d8da97a47277a2a5177a513af0312a127ec908d4056c97db",
+      "bytes": 4101894,
+      "sourceUrl": "https://polyhaven.com/a/rock_moss_set_02"
+    },
+    "SP_ROCK_RK01_BASALT_BOULDER": {
+      "mvpBiomeId": "BM_07_KARST_CAVE",
+      "domain": "MINERAL_ROCK",
+      "provider": "polyhaven_rest",
+      "license": "CC0-1.0",
+      "sha256": "51487934db898b4c24072780a451e34eca5c02e3ada24a62bbc600bbc4019e92",
+      "bytes": 7543338,
+      "sourceUrl": "https://polyhaven.com/a/boulder_01"
+    },
+    "SP_FUNGI_FG01_BIOLUM_MUSHROOM": {
+      "mvpBiomeId": "BM_07_KARST_CAVE",
+      "domain": "FUNGI",
+      "provider": "polyhaven_rest",
+      "license": "CC0-1.0",
+      "sha256": "a79189160d1c7cfd6d875ab4470e4d2ff9cee08d58943be69d6028034a08c7ec",
+      "bytes": 6240692,
+      "sourceUrl": "https://polyhaven.com/a/tree_stump_02"
+    },
+    "SP_FLORA_FL05_WATERLILY_ROSETTE": {
+      "mvpBiomeId": "BM_09_WATERLILY_WETLAND",
+      "domain": "FLORA",
+      "provider": "polyhaven_rest",
+      "license": "CC0-1.0",
+      "sha256": "46983341146dfacc96116e7468562b9e3b0a5be15d15940a98d9bab045c39910",
+      "bytes": 3991968,
+      "sourceUrl": "https://polyhaven.com/a/crystalline_iceplant"
+    },
+    "SP_ROCK_RK02_WETLAND_MOSS_STONE": {
+      "mvpBiomeId": "BM_09_WATERLILY_WETLAND",
+      "domain": "MINERAL_ROCK",
+      "provider": "polyhaven_rest",
+      "license": "CC0-1.0",
+      "sha256": "c36675aca9c6b2be7785c2534cf413b03ec82a5a2a5407a2b1c0cdb0346c9727",
+      "bytes": 3708417,
+      "sourceUrl": "https://polyhaven.com/a/rock_moss_set_01"
+    },
+    "SP_FAUNA_CR16_TREE_FROG_SCAN": {
+      "mvpBiomeId": "BM_09_WATERLILY_WETLAND",
+      "domain": "FAUNA",
+      "provider": "zenodo_rest",
+      "license": "CC0-1.0",
+      "sha256": "b307634432a15af500a69b283232fc7a0c299b3be9885ef8eed6af97aec111e7",
+      "bytes": 4528084,
+      "sourceUrl": "https://zenodo.org/records/6870000"
+    },
+    "SP_FAUNA_CR08_LITHODIDAE": {
+      "mvpBiomeId": "BM_09_WATERLILY_WETLAND",
       "domain": "FAUNA",
       "provider": "smithsonian_3d",
       "license": "CC0-1.0",
-      "sha256": "f59941e3471b976a9338b2977dd5cafbae6ff7f5621a9c27eb01a6edc9a76542",
-      "bytes": 1548256,
-      "sourceUrl": "https://3d-api.si.edu/content/document/3d_package:b1a04138-3384-44f9-8ae2-6b8d18802f94/Balanus_sp_Zullo-150k-2048-medium.glb"
+      "sha256": "8cfb6aede6c62aebffac737bd836da9cd31a7933a54884739db40df915b6b619",
+      "bytes": 2793816,
+      "sourceUrl": "https://3d-api.si.edu/content/document/3d_package:451bcb49-01f9-4030-9d89-6f976b64572b/Lithodidae-150k-2048-medium.glb"
     }
   }
 }

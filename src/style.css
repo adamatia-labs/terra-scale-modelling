@@ -652,6 +652,23 @@ body.static-fallback-mode .report-drawer {
   padding: 1px 5px;
 }
 
+.reticle-zoom-badge {
+  position: absolute;
+  top: -16px;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: #4dd4ff;
+  background: rgba(10, 15, 24, 0.82);
+  border: 1px solid rgba(77, 212, 255, 0.5);
+  border-radius: 4px;
+  padding: 1px 5px;
+}
+
+.sim-action-grid.three-cols {
+  grid-template-columns: repeat(3, 1fr);
+}
+
 .hidden {
   display: none !important;
 }

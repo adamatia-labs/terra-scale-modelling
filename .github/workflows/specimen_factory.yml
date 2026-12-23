@@ -1,4 +1,4 @@
-name: Stateless Cloud Specimen Factory v2.1 (11-Gate CI/CD)
+name: Stateless Cloud Specimen Factory v2.2 (4-Stage Scale & MVP 15-Specimen CI/CD)
 
 on:
   push:
@@ -18,7 +18,7 @@ on:
   workflow_dispatch:
     inputs:
       query_filter:
-        description: "Optional specimenId or domain filter (e.g. FAUNA, FLORA, MINERAL_ROCK; empty = full WS_01 palette)"
+        description: "Optional specimenId, biome, or domain filter (e.g. BM_01, BM_07, BM_09, FAUNA; empty = full 15+ MVP palette)"
         required: false
         default: ""
       publish_ue5_release:
@@ -110,6 +110,7 @@ jobs:
       - name: "Step 1 — Stateless Multi-Source Harvester & Cloud Watch Inbox (/tmp/terra_factory)"
         env:
           SI_API_KEY: ${{ secrets.SI_API_KEY }}
+          MORPHOSOURCE_API_KEY: ${{ secrets.MORPHOSOURCE_API_KEY }}
           SKETCHFAB_API_TOKEN: ${{ secrets.SKETCHFAB_API_TOKEN }}
           GDRIVE_SERVICE_ACCOUNT_JSON: ${{ secrets.GDRIVE_SERVICE_ACCOUNT_JSON }}
           GDRIVE_INBOX_FOLDER_ID: ${{ secrets.GDRIVE_INBOX_FOLDER_ID }}
@@ -120,10 +121,10 @@ jobs:
         run: |
           python scripts/harvest_sources.py --query-filter "${{ inputs.query_filter || '' }}"
 
-      - name: "Step 2 — GBIF, Wikidata & COD Universal Specimen Metadata Binder (v2.1.0)"
+      - name: "Step 2 — GBIF & Wikidata 4-Stage Scale Metadata Binder (v2.2.0)"
         run: python scripts/bind_specimen_metadata.py
 
-      - name: "Step 3 — Spherical GIS Terrain, 60-Frame VAT & Headless Blender 5-Kingdom Processor"
+      - name: "Step 3 — Spherical GIS Terrain, 60-Frame OpenEXR VAT & Headless Blender Real-Scan Processor"
         run: |
           python scripts/process_terrain.py
           python scripts/bake_swarm_vat.py
@@ -149,14 +150,17 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           TAG="latest-specimens"
-          NOTES="Automated Zero-Local Stateless Cloud Specimen Factory v2.1 build (${GITHUB_SHA::7}) — 11/11 Quantitative Gates PASS."
+          NOTES="Automated Zero-Local Stateless Cloud Specimen Factory v2.2 build (${GITHUB_SHA::7}) — 4-Stage Ground Scale (Notch 1~4), MVP 3-Biome 15+ Real Scans, OpenEXR VAT & 11/11 Quantitative Gates PASS."
           if ! gh release view "$TAG" >/dev/null 2>&1; then
             gh release create "$TAG" \
-              --title "TERRA SCALE — Latest Verified UE5 Specimen Bundle (v2.1)" \
+              --title "TERRA SCALE — Latest Verified UE5 Specimen Bundle (v2.2)" \
               --notes "$NOTES" \
               --target "$GITHUB_SHA"
           else
-            gh release edit "$TAG" --notes "$NOTES" --target "$GITHUB_SHA"
+            gh release edit "$TAG" \
+              --title "TERRA SCALE — Latest Verified UE5 Specimen Bundle (v2.2)" \
+              --notes "$NOTES" \
+              --target "$GITHUB_SHA"
           fi
           gh release upload "$TAG" --clobber \
             /tmp/terra_factory/out_ue5/ue5_ready_bundle.zip \

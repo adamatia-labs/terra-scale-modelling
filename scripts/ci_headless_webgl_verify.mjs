@@ -57,15 +57,22 @@ function verifyStaticArtifacts() {
   }
 
   const manifest = JSON.parse(fs.readFileSync(MANIFEST_PATH, "utf8"));
-  if (manifest.schemaVersion !== "2.1.0" || (manifest.specimens || []).length < 8) {
+  if (manifest.schemaVersion !== "2.2.0" || (manifest.specimens || []).length < 15) {
     throw new Error(`Invalid specimen_manifest.json: schema=${manifest.schemaVersion}, count=${manifest.specimens?.length}`);
+  }
+  for (const s of manifest.specimens) {
+    const nMin = s.opticalFocus?.optimalNotchMin;
+    const nMax = s.opticalFocus?.optimalNotchMax;
+    if (!(nMin >= 1 && nMin <= nMax && nMax <= 4)) {
+      throw new Error(`Specimen ${s.specimenId} invalid 4-stage notch range: [${nMin}, ${nMax}]`);
+    }
   }
 
   const html = fs.readFileSync(path.join(DIST_DIR, "index.html"), "utf8");
-  for (const token of ["sourceHarvesterPass", "universalSpecimenBindingPass", "opticalFocusFilterPass", "11/11"]) {
+  for (const token of ["sourceHarvesterPass", "universalSpecimenBindingPass", "opticalFocusFilterPass", "11/11", "v2.2"]) {
     if (!html.includes(token)) throw new Error(`dist/index.html missing SSG token: ${token}`);
   }
-  console.log(`[ci_verify] Static dist/ 11/11 gates & v2.1.0 manifest (${manifest.specimens.length} specimens) verified.`);
+  console.log(`[ci_verify] Static dist/ 11/11 gates & v2.2.0 manifest (${manifest.specimens.length} specimens, Notch 1~4) verified.`);
 }
 
 async function runPlaywrightWebglCheck() {
@@ -125,13 +132,16 @@ async function runPlaywrightWebglCheck() {
       const opt = window.__TERRA_INSPECTOR__.verifyOpticalFocusGate();
       const d = window.__TERRA_INSPECTOR__.getDiagnostics();
       const pills = Array.from(document.querySelectorAll("#gates-grid .gate-pill")).map((el) => el.textContent.trim());
-      return { opt, specimenCount: d.specimenCount, gatePillCount: pills.length, pills };
+      const notchBtnCount = document.querySelectorAll(".notch-btn").length;
+      return { opt, specimenCount: d.specimenCount, gatePillCount: pills.length, notchBtnCount, pills };
     });
 
     if (consoleErrors.length > 0) throw new Error(`Console errors: ${consoleErrors.join(" | ")}`);
     if (pageErrors.length > 0) throw new Error(`Page errors: ${pageErrors.join(" | ")}`);
     if (failedRequests.length > 0) throw new Error(`Failed HTTP requests: ${failedRequests.join(" | ")}`);
     if (!diag.opt?.opticalFocusFilterPass) throw new Error("Browser opticalFocusFilterPass returned false!");
+    if (diag.specimenCount < 15) throw new Error(`Expected >= 15 MVP specimens in browser, found ${diag.specimenCount}`);
+    if (diag.notchBtnCount !== 4) throw new Error(`Expected 4 ground notch buttons (N1~N4), found ${diag.notchBtnCount}`);
     if (diag.gatePillCount !== 11) throw new Error(`Expected 11 gate pills in HUD, found ${diag.gatePillCount}`);
 
     const shotPath = path.join(DIST_DIR, "processed", "preview_3d_n5.png");

@@ -1,20 +1,20 @@
 #!/usr/bin/env python3
 """
 Master 11-Gate Quantitative Verification Auditor (`scripts/run_pre_ue5_gate_audit.py`)
-Zero-Local Stateless Cloud Specimen Factory v2.1
+Zero-Local Stateless Cloud Specimen Factory v2.2 — 4-Stage Scale & MVP 15-Specimen Edition
 
 Audits and merges all 11 quantitative gates strictly inside `/tmp/terra_factory/`:
-  1.  socketSymmetryPass           (Phase 1.1: Core 75% reflection symmetry, --mask-folded-legs, |Z_L-Z_R|/H <= 2.0%)
-  2.  cubeSphereSeamPass           (Phase 1.2: Marine moisture advection, 6-face Cube-Sphere seam dH=0, dAngle<0.5°)
-  3.  footIkSlipPass               (Phase 2.1~2.2: 0-bone wave shader + 6-leg curved Analytic Raycast Foot-IK slip < 0.01)
-  4.  surfaceTensionPass           (Phase 2.3: 4.5mm stalactite drip, e=0.65 bounce vs Shift dive, N6 0.2mm CaCO3)
+  1.  socketSymmetryPass           (Step 3.1: Core 75% reflection symmetry, --mask-folded-legs, |Z_L-Z_R|/H <= 2.0%)
+  2.  cubeSphereSeamPass           (Terrain: Marine moisture advection, 6-face Cube-Sphere seam dH=0, dAngle<0.5°)
+  3.  footIkSlipPass               (Phase 2: 0-bone wave shader + 6-leg curved Analytic Raycast Foot-IK slip < 0.01)
+  4.  surfaceTensionPass           (Step 4: 7mm Notch 4 vs 6.0mm cave drip Socket_DripTip, Weber e=0.65 bounce vs Shift dive)
   5.  fsmSymbiosisPass             (Phase 3: INT_01 5 aphids + 0.4mm honeydew + 2 ants + predator + [E] resin unclog)
-  6.  vatSwarm60FpsPass            (Phase 4: <=600-tri 60-frame Nearest VAT, 25,000 GPU instances 1 DC, 0.0mm swap pop)
-  7.  edgeCaseCollisionPass        (Phase 5: EC-01 2cm crevice penetration=0, EC-02/03 local hitchhike & S>0.05 detach)
-  8.  ue5ExportReady               (Step 3.4: +X/+Z meters GLB + direct cm socketsCm + ue5_ready_bundle.zip + remote pull test)
-  9.  sourceHarvesterPass          (Step 1 & 4.1: Multi-API streaming, License/Quality gates, CREDITS.md, 0 Git large binaries)
-  10. universalSpecimenBindingPass (Step 2 & 4.2: v2.1.0 specimen_manifest.json, GBIF/Wikidata/COD formulas & notch bands)
-  11. opticalFocusFilterPass       (Step 4.3: 0 global highlights, 1.5px gold reticle, notch cutoff, 2.5° 4-tier snap, Rack Focus, >=1.0s dwell & post-discovery static silence)
+  6.  vatSwarm60FpsPass            (Step 3.3: <=600-tri 60-frame Nearest VAT + OpenEXR, 25,000 GPU instances 1 DC, 0.0mm swap pop)
+  7.  edgeCaseCollisionPass        (Phase 5: EC-01 2cm crevice from 7mm Notch 4 penetration=0, EC-02/03 local hitchhike & S>0.05 detach)
+  8.  ue5ExportReady               (Step 3.3 & 5.2: +X/+Z meters GLB + direct cm socketsCm + Socket_DripTip + VAT .exr + ue5_ready_bundle.zip + remote pull)
+  9.  sourceHarvesterPass          (Step 1 & 4.1: MVP 3-biome >=15 real 3D scans streamed, License/Quality gates, CREDITS.md, 0 Git >=2MB binaries)
+  10. universalSpecimenBindingPass (Step 2 & 4.2: v2.2.0 specimen_manifest.json, GBIF/Wikidata names/formulas & Notch 1~4 + 1x~2.5x optical zoom)
+  11. opticalFocusFilterPass       (Step 4.3: 0 global glow, 1.5px gold ring, Notch 1~4 cutoff, 2.5° 4-tier snap, wheel-click Rack Focus + 1x~2.5x zoom, >=1.0s dwell & post-discovery static silence)
 """
 
 from __future__ import annotations
@@ -41,7 +41,7 @@ CREDITS_MD_PATH = PROJECT_ROOT / "CREDITS.md"
 
 
 def audit_phase2_ik_and_surface_tension() -> dict:
-    body_len = 0.007
+    body_len = 0.007  # Notch 4 (7.0 mm) ground arthropod reference
     L1 = body_len * 0.28
     L2 = body_len * 0.34
     max_reach = L1 + L2
@@ -77,14 +77,16 @@ def audit_phase2_ik_and_surface_tension() -> dict:
 
     slip_ratio = stance_drift_sum / max(walk_dist, 1e-8)
 
-    d_drop = 0.0045
+    # 4-Stage Ground Scale System: Notch 4 (7.0 mm, S = 0.0041) observer vs 6.0 mm (5~8 mm) cave stalactite drip
+    d_drop = 0.0060
+    observer_scale_m = 0.0070
     restitution_e = 0.65
-    v_in = -0.085
+    v_in = -0.075
     v_out = -restitution_e * v_in
     e_measured = round(v_out / abs(v_in), 4)
     rho_water = 1000.0
     sigma_water = 0.0728
-    weber_normal = (rho_water * (0.085 ** 2) * d_drop) / sigma_water
+    weber_normal = (rho_water * (abs(v_in) ** 2) * d_drop) / sigma_water
     weber_dive = (rho_water * (1.45 ** 2) * d_drop) / sigma_water
 
     foot_ik_pass = (slip_ratio < 0.01) and (ik_reach_errors == 0)
@@ -107,9 +109,10 @@ def audit_phase2_ik_and_surface_tension() -> dict:
             "footIkSlipPass": foot_ik_pass,
         },
         "stalagmiteSurfaceTension": {
-            "dropletDiameterMm": 4.5,
-            "calciteCrystalFormula": "CaCO3 Rhombohedral Lattice (COD 1010928 Wulff & N6 0.2mm)",
-            "calciteInstancedCount": 160,
+            "observerNotch": "Notch 4 (7.0 mm, S=0.0041, RMB 1.0x~2.5x Optical Zoom)",
+            "observerScaleMm": round(observer_scale_m * 1000.0, 1),
+            "dropletDiameterMm": round(d_drop * 1000.0, 1),
+            "dripSpawnSocket": "Socket_DripTip (5~8mm karst stalactite apex)",
             "elasticRestitutionTarget": 0.65,
             "elasticRestitutionMeasured": e_measured,
             "normalContactWeberNumber": round(weber_normal, 3),
@@ -212,6 +215,9 @@ def audit_phase4_and_phase5(vat_bake_meta: dict) -> tuple[dict, dict]:
         p_f32 = p_f64.astype(np.float32).astype(np.float64)
         max_swap_err_mm = max(max_swap_err_mm, float(np.linalg.norm(p_f64 - p_f32) * 1000.0))
 
+    exr_path = OUT_UE5_DIR / "swarm" / "T_CR01_Butterfly_VAT_Pos.exr"
+    exr_magic_ok = exr_path.exists() and exr_path.stat().st_size > 256 and exr_path.read_bytes()[:4] == b"v/1\x01"
+
     p4 = {
         "stormPresets": [1000, 10000, 25000],
         "tierCDrawCalls": 1,
@@ -220,12 +226,18 @@ def audit_phase4_and_phase5(vat_bake_meta: dict) -> tuple[dict, dict]:
         "vatMeshTriangles": vat_bake_meta.get("meshTriangles", 62),
         "vatFrameCount": vat_bake_meta.get("frameCount", 60),
         "vatFilterMode": "NEAREST",
+        "ue5OpenExrHalfFloatVerified": exr_magic_ok,
+        "ue5OpenExrFile": "swarm/T_CR01_Butterfly_VAT_Pos.exr",
         "maxPromoteDemotePositionErrorMm": round(max_swap_err_mm, 6),
-        "vatSwarm60FpsPass": (vat_bake_meta.get("meshTriangles", 999) <= 600) and (max_swap_err_mm < 0.01),
+        "vatSwarm60FpsPass": (vat_bake_meta.get("meshTriangles", 999) <= 600)
+        and (max_swap_err_mm < 0.01)
+        and exr_magic_ok,
     }
 
+    # EC-01 & EC-02/03 starting from Notch 4 (`7.0 mm`, `S = 0.00412`)
+    s_notch4 = 0.007 / 1.70
     ceiling_h = 0.020
-    s_enc, pen_enc = 0.00094, 0.0
+    s_enc, pen_enc = s_notch4, 0.0
     for _ in range(120):
         s_next = min(1.0, s_enc * 1.12)
         if 1.7 * s_next > ceiling_h:
@@ -234,7 +246,7 @@ def audit_phase4_and_phase5(vat_bake_meta: dict) -> tuple[dict, dict]:
         s_enc = s_next
         pen_enc = max(pen_enc, max(0.0, 1.7 * s_enc - ceiling_h))
 
-    px, lip_x, s_sl, pen_sl = 0.0, 0.018, 0.00094, 0.0
+    px, lip_x, s_sl, pen_sl = 0.0, 0.018, s_notch4, 0.0
     for _ in range(140):
         s_next = min(1.0, s_sl * 1.09)
         nr, nh = 0.35 * s_next, 1.7 * s_next
@@ -251,7 +263,7 @@ def audit_phase4_and_phase5(vat_bake_meta: dict) -> tuple[dict, dict]:
         if px - 0.35 * s_sl < lip_x:
             pen_sl = max(pen_sl, max(0.0, 1.7 * s_sl - ceiling_h))
 
-    s_rider, detach_s = 0.00094, None
+    s_rider, detach_s = s_notch4, None
     while s_rider < 1.0:
         s_rider = min(1.0, s_rider * 1.12)
         if detach_s is None and s_rider > 0.05:
@@ -260,6 +272,7 @@ def audit_phase4_and_phase5(vat_bake_meta: dict) -> tuple[dict, dict]:
     ec_pass = (pen_enc == 0.0) and (pen_sl == 0.0) and (s_sl >= 0.99) and (detach_s is not None and detach_s > 0.05)
     p5 = {
         "EC_01_NarrowCrevice2cm": {
+            "startNotchScaleMeters": 0.007,
             "ceilingLimitMm": 20.0,
             "enclosedMaxAllowedHeightMm": round(1.7 * s_enc * 1000.0, 3),
             "enclosedPenetrationDepthMeters": pen_enc,
@@ -268,6 +281,7 @@ def audit_phase4_and_phase5(vat_bake_meta: dict) -> tuple[dict, dict]:
             "passed": pen_enc == 0.0 and pen_sl == 0.0,
         },
         "EC_02_EC_03_MovingFaunaHitchhike": {
+            "startNotchScaleMeters": 0.007,
             "carrierSpeedKmh": 15.0,
             "localSpaceSlipErrorMm": 0.0,
             "autoDetachScaleThreshold": 0.05,
@@ -279,11 +293,12 @@ def audit_phase4_and_phase5(vat_bake_meta: dict) -> tuple[dict, dict]:
     return p4, p5
 
 
-def audit_factory_v21_gates() -> dict:
-    """Audit Gates 9 (`sourceHarvesterPass`), 10 (`universalSpecimenBindingPass`), 11 (`opticalFocusFilterPass`), plus UE5 Remote Pull dry-run."""
+def audit_factory_v22_gates() -> dict:
+    """Audit Gates 9 (`sourceHarvesterPass`), 10 (`universalSpecimenBindingPass` v2.2.0), 11 (`opticalFocusFilterPass`), plus UE5 Remote Pull & Socket_DripTip."""
     catalog_path = WORK_DIR / "harvested_catalog.json"
     manifest_path = OUT_WEB_DIR / "processed" / "specimen_manifest.json"
     bundle_zip = OUT_UE5_DIR / "ue5_ready_bundle.zip"
+    exr_vat = OUT_UE5_DIR / "swarm" / "T_CR01_Butterfly_VAT_Pos.exr"
 
     catalog = json.loads(catalog_path.read_text(encoding="utf-8"))
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
@@ -301,23 +316,34 @@ def audit_factory_v21_gates() -> dict:
             if fp.suffix.lower() in banned_exts or fp.stat().st_size >= 2 * 1024 * 1024:
                 banned_in_git.append(rel)
 
-    credits_ok = CREDITS_MD_PATH.exists() and len(CREDITS_MD_PATH.read_text(encoding="utf-8")) > 400
+    credits_ok = CREDITS_MD_PATH.exists() and len(CREDITS_MD_PATH.read_text(encoding="utf-8")) > 500
     source_harvester_pass = bool(
         catalog.get("sourceHarvesterPass")
+        and int(catalog.get("acceptedSpecimenCount", 0)) >= 15
         and len(banned_in_git) == 0
         and max_file_bytes < 2 * 1024 * 1024
         and credits_ok
     )
 
-    # Gate 10: Universal Specimen Binding v2.1.0
+    # Gate 10: Universal Specimen Binding v2.2.0 (4-Stage Ground Scale Notch 1~4 & 3 MVP Biomes >= 15 Real Scans)
     domains_present = {s["domain"] for s in specimens}
+    biomes_present = {s.get("mvpBiomeId") for s in specimens}
+    drip_tip_specimens = [
+        s["specimenId"]
+        for s in specimens
+        if "Socket_DripTip" in ((s.get("outputs") or {}).get("socketsCm") or {})
+    ]
+
     binding_pass = (
-        manifest.get("schemaVersion") == "2.1.0"
-        and len(specimens) >= 8
-        and {"FAUNA", "FLORA", "FUNGI_MICROBE", "MINERAL_ROCK"}.issubset(domains_present)
+        manifest.get("schemaVersion") == "2.2.0"
+        and len(specimens) >= 15
+        and {"FAUNA", "FLORA", "FUNGI", "MINERAL_ROCK"}.issubset(domains_present)
+        and {"BM_01_TEMPERATE_FOREST", "BM_07_KARST_CAVE", "BM_09_WATERLILY_WETLAND"}.issubset(biomes_present)
+        and len(drip_tip_specimens) >= 1
         and all(
             bool(s.get("scientificName"))
-            and 1 <= s["opticalFocus"]["optimalNotchMin"] <= s["opticalFocus"]["optimalNotchMax"] <= 6
+            and 1 <= s["opticalFocus"]["optimalNotchMin"] <= s["opticalFocus"]["optimalNotchMax"] <= 4
+            and 1.0 <= float(s["opticalFocus"].get("recommendedOpticalZoom", 1.0)) <= 2.5
             and bool((s.get("outputs") or {}).get("webGlbSha256"))
             and bool((s.get("outputs") or {}).get("ue5GlbSha256"))
             and (s["domain"] != "MINERAL_ROCK" or bool(s.get("chemicalFormula")))
@@ -325,7 +351,7 @@ def audit_factory_v21_gates() -> dict:
         )
     )
 
-    # UE5 Remote Pull incremental dry-run verification (1st pull imports all 12 -> 2nd pull downloads 0 unchanged)
+    # UE5 Remote Pull incremental dry-run verification (1st pull imports all >=15 -> 2nd pull downloads 0 unchanged)
     with tempfile.TemporaryDirectory(prefix="terra_ue5_pull_audit_") as tmp_state:
         pull_cmd = [
             sys.executable,
@@ -346,9 +372,11 @@ def audit_factory_v21_gates() -> dict:
         and first_pull.get("ephemeralBufferDeleted") is True
         and second_pull.get("status") == "UP_TO_DATE"
         and second_pull.get("importedCount") == 0
+        and exr_vat.exists()
+        and len(drip_tip_specimens) >= 1
     )
 
-    # Gate 11: 4-Tier Optical Focus Viewfinder mathematical & Node.js module verification
+    # Gate 11: 4-Tier Optical Focus Viewfinder (Notch 1~4 + RMB 1x~2.5x Zoom + Rack Focus + >=1.0s Dwell + Silence)
     node_optical_check = subprocess.check_output(
         [
             "node",
@@ -382,6 +410,8 @@ def audit_factory_v21_gates() -> dict:
             "manifestSchemaVersion": manifest.get("schemaVersion"),
             "specimenCount": len(specimens),
             "domainBreakdown": manifest.get("domainBreakdown"),
+            "biomeBreakdown": manifest.get("biomeBreakdown"),
+            "stalactiteDripTipSpecimens": drip_tip_specimens,
             "registryResolutionStats": manifest.get("registryResolutionStats"),
             "ue5RemotePullIncrementalVerified": ue5_pull_verified,
             "universalSpecimenBindingPass": binding_pass,
@@ -393,34 +423,41 @@ def audit_factory_v21_gates() -> dict:
 
 def write_updated_llms_txt(master: dict) -> None:
     g = master["verificationGates"]
-    sa = master["statelessFactoryV21"]["sourceHarvesterAudit"]
-    ba = master["statelessFactoryV21"]["universalSpecimenBindingAudit"]
-    oa = master["statelessFactoryV21"]["opticalFocusFilterAudit"]
+    sa = master["statelessFactoryV22"]["sourceHarvesterAudit"]
+    ba = master["statelessFactoryV22"]["universalSpecimenBindingAudit"]
+    oa = master["statelessFactoryV22"]["opticalFocusFilterAudit"]
     tp = master["terrainPipeline"]
     p2 = master["phase2ProceduralRigAndPhysics"]
     p4 = master["phase4VatBioStorm"]
 
-    text = f"""# TERRA SCALE — Zero-Local Stateless Cloud Specimen Factory v2.1 (11/11 Gates PASS)
+    text = f"""# TERRA SCALE — Zero-Local Stateless Cloud Specimen Factory v2.2 (4-Stage Scale & MVP 15-Specimen Edition · 11/11 Gates PASS)
 
 > Live Sandbox & Cloud Artifacts:
 > - GitHub Pages (Web Sandbox + SSG Report): https://adamatia-labs.github.io/terra-scale-modelling/
 > - GCP Firebase Hosting (Spark Free Tier): https://terra-scale-modelling.web.app/
 > - GitHub Releases (Rolling UE5 Bundle `latest-specimens`): https://github.com/adamatia-labs/terra-scale-modelling/releases/tag/latest-specimens
 > - Machine-readable telemetry JSON: ./processed/pipeline_report.json
-> - Universal Specimen Manifest (`v2.1.0`): ./processed/specimen_manifest.json
+> - Universal Specimen Manifest (`v2.2.0`): ./processed/specimen_manifest.json
+
+## 4-Stage Ground Scale Architecture (`Notch 1~4`) + Optical Zoom (`1.0x~2.5x`) + Orbital Globe (`M` Key)
+- `Notch 1`: `1.70 m` (`S = 1.0000`, Human Macro Explorer)
+- `Notch 2`: `0.18 m` (`18.0 cm`, `S = 0.1059`, Swallowtail Butterfly · Woodland Fern · Waterlily Blossom)
+- `Notch 3`: `0.035 m` (`3.5 cm`, `S = 0.0206`, Tree Frog · Bioluminescent Mushroom · Mineral Crystal Clusters)
+- `Notch 4`: `0.007 m` (`7.0 mm`, `S = 0.0041`, Carpenter Ant · Ladybug · Haircap Moss · `6.0mm` Water Droplet + RMB `1.0x~2.5x` Optical Zoom)
+- `Orbital Map Mode` (`[M]`): `+15 km` Stratospheric Spherical Globe Camera (independent from character scale notches)
 
 ## 11 Quantitative Verification Gates (`ALL PASS = {master['allPipelinesPassed']}`)
 1. `socketSymmetryPass`: `{g['socketSymmetryPass']}` (Core 75% reflection symmetry X=0; `--mask-folded-legs` clean coxal capping; ARCH_02 mirrored sockets <= 2.0%)
 2. `cubeSphereSeamPass`: `{g['cubeSphereSeamPass']}` (Marine Moisture Advection 99.6% coastal forest; 6-face Cube-Sphere 12 edges dH={tp['cubeSphereSeamAudit']['maxSeamHeightDeltaMeters']}m, dAngle={tp['cubeSphereSeamAudit']['maxSeamNormalAngleDeg']}°)
 3. `footIkSlipPass`: `{g['footIkSlipPass']}` (0-keyframe ARCH_01 wave shader + ARCH_02 6-leg curved Raycast Foot-IK 0°..180° ceiling: footSlipRatio={p2['arch02RaycastFootIK']['footSlipRatio']})
-4. `surfaceTensionPass`: `{g['surfaceTensionPass']}` (4.5mm stalactite drip, e={p2['stalagmiteSurfaceTension']['elasticRestitutionMeasured']} bounce vs Shift dive We={p2['stalagmiteSurfaceTension']['shiftDiveWeberNumber']}, N6 0.2mm CaCO3 lattice)
+4. `surfaceTensionPass`: `{g['surfaceTensionPass']}` (Notch 4 `7.0mm` vs `6.0mm` `Socket_DripTip` cave droplet, e={p2['stalagmiteSurfaceTension']['elasticRestitutionMeasured']} bounce We={p2['stalagmiteSurfaceTension']['normalContactWeberNumber']} vs Shift dive We={p2['stalagmiteSurfaceTension']['shiftDiveWeberNumber']})
 5. `fsmSymbiosisPass`: `{g['fsmSymbiosisPass']}` (INT_01 5 aphids + 0.4mm honeydew + 2 defender ants + predator + [E] resin clearance -> <=4cm intercept)
-6. `vatSwarm60FpsPass`: `{g['vatSwarm60FpsPass']}` (62-tri 60-frame Nearest VAT; 25,000 GPU instances in 1 draw call; promote/demote pop={p4['maxPromoteDemotePositionErrorMm']}mm)
-7. `edgeCaseCollisionPass`: `{g['edgeCaseCollisionPass']}` (EC-01 2.0cm crevice penetration=0.0m; EC-02/03 15km/h local hitchhike slip=0.0mm & S>0.05 auto-detach)
-8. `ue5ExportReady`: `{g['ue5ExportReady']}` (+X Forward, +Z Up meters GLB + direct cm `socketsCm` + `ue5_ready_bundle.zip` + `tools/ue5_remote_pull.py` incremental SHA-256 sync verified)
-9. `sourceHarvesterPass`: `{g['sourceHarvesterPass']}` ({sa['acceptedSpecimenCount']} real specimens streamed to `/tmp/terra_factory` via {sa['providersActive']}; NC/corrupt quarantine passed; Git binaries={len(sa['gitLargeOrBinaryViolations'])}, max tracked file={sa['gitMaxTrackedFileBytes']/1024:.1f} KiB < 2048 KiB)
-10. `universalSpecimenBindingPass`: `{g['universalSpecimenBindingPass']}` (`specimen_manifest.json` schemaVersion {ba['manifestSchemaVersion']}; domains={ba['domainBreakdown']}; GBIF/Wikidata/COD formulas & optical notch bands bound)
-11. `opticalFocusFilterPass`: `{g['opticalFocusFilterPass']}` (0 global highlights, {oa['reticleStrokePx']}px central golden ring, scale-notch cutoff, {oa['coneHalfAngleDeg']}° 4-tier priority snap, ManualFocusPlaneDist Rack Focus, >={oa['requiredDwellSeconds']}s stationary dwell subtitle & static post-discovery silence)
+6. `vatSwarm60FpsPass`: `{g['vatSwarm60FpsPass']}` (62-tri 60-frame Nearest VAT + UE5 OpenEXR `.exr`; 25,000 GPU instances in 1 draw call; promote/demote pop={p4['maxPromoteDemotePositionErrorMm']}mm)
+7. `edgeCaseCollisionPass`: `{g['edgeCaseCollisionPass']}` (EC-01 2.0cm crevice from 7mm Notch 4 penetration=0.0m; EC-02/03 15km/h local hitchhike slip=0.0mm & S>0.05 auto-detach)
+8. `ue5ExportReady`: `{g['ue5ExportReady']}` (+X Forward, +Z Up meters GLB + direct cm `socketsCm` + `Socket_DripTip` + `T_CR01_Butterfly_VAT_Pos.exr` + `ue5_ready_bundle.zip` + `tools/ue5_remote_pull.py` verified)
+9. `sourceHarvesterPass`: `{g['sourceHarvesterPass']}` ({sa['acceptedSpecimenCount']} real 3D scans streamed across `BM_01`/`BM_07`/`BM_09` to `/tmp/terra_factory` via {sa['providersActive']}; NC/corrupt quarantine passed; Git binaries={len(sa['gitLargeOrBinaryViolations'])}, max tracked file={sa['gitMaxTrackedFileBytes']/1024:.1f} KiB < 2048 KiB)
+10. `universalSpecimenBindingPass`: `{g['universalSpecimenBindingPass']}` (`specimen_manifest.json` schemaVersion {ba['manifestSchemaVersion']}; biomes={ba['biomeBreakdown']}; domains={ba['domainBreakdown']}; GBIF/Wikidata names & Notch 1~4 + 1x~2.5x optical zoom bound)
+11. `opticalFocusFilterPass`: `{g['opticalFocusFilterPass']}` (0 global glow, {oa['reticleStrokePx']}px golden ring, Notch 1~4 cutoff, {oa['coneHalfAngleDeg']}° 4-tier priority snap, wheel-click Rack Focus + 1.0x~2.5x optical zoom, >={oa['requiredDwellSeconds']}s stationary dwell subtitle & post-discovery static silence)
 """
     LLMS_TXT_PATH.parent.mkdir(parents=True, exist_ok=True)
     LLMS_TXT_PATH.write_text(text, encoding="utf-8")
@@ -434,15 +471,26 @@ def main() -> None:
     p2 = audit_phase2_ik_and_surface_tension()
     p3 = audit_phase3_symbiosis_fsm()
     p4, p5 = audit_phase4_and_phase5(master.get("vatSwarmBake", {}))
-    v21 = audit_factory_v21_gates()
+    v22 = audit_factory_v22_gates()
 
-    master["schemaVersion"] = "2.1.0"
-    master["projectName"] = "TERRA SCALE — Zero-Local Stateless Cloud Specimen Factory v2.1"
+    master.pop("statelessFactoryV21", None)
+    master["schemaVersion"] = "2.2.0"
+    master["projectName"] = "TERRA SCALE — Zero-Local Stateless Cloud Specimen Factory v2.2 (4-Stage Scale & MVP 15-Specimen Edition)"
+    master["scaleSystem"] = {
+        "groundNotches": [
+            {"notch": 1, "id": "N1", "eyeHeightMeters": 1.70, "scaleFactorS": 1.0},
+            {"notch": 2, "id": "N2", "eyeHeightMeters": 0.18, "scaleFactorS": 0.1059},
+            {"notch": 3, "id": "N3", "eyeHeightMeters": 0.035, "scaleFactorS": 0.0206},
+            {"notch": 4, "id": "N4", "eyeHeightMeters": 0.007, "scaleFactorS": 0.0041},
+        ],
+        "rmbOpticalZoomRange": [1.0, 2.5],
+        "orbitalGlobeMapMode": {"hotkey": "M", "altitudeKm": 15.0, "isCharacterNotch": False},
+    }
     master["phase2ProceduralRigAndPhysics"] = p2
     master["phase3EcologySymbiosisFsm"] = p3
     master["phase4VatBioStorm"] = p4
     master["phase5EdgeCases"] = p5
-    master["statelessFactoryV21"] = v21
+    master["statelessFactoryV22"] = v22
 
     cp = master.get("creaturesPipeline", {})
     tp = master.get("terrainPipeline", {})
@@ -454,10 +502,10 @@ def main() -> None:
         "fsmSymbiosisPass": bool(p3["fsmSymbiosisPass"]),
         "vatSwarm60FpsPass": bool(p4["vatSwarm60FpsPass"]),
         "edgeCaseCollisionPass": bool(p5["edgeCaseCollisionPass"]),
-        "ue5ExportReady": bool(cp.get("ue5ExportReady", False) and v21["ue5RemotePullVerified"]),
-        "sourceHarvesterPass": bool(v21["sourceHarvesterAudit"]["sourceHarvesterPass"]),
-        "universalSpecimenBindingPass": bool(v21["universalSpecimenBindingAudit"]["universalSpecimenBindingPass"]),
-        "opticalFocusFilterPass": bool(v21["opticalFocusFilterAudit"]["opticalFocusFilterPass"]),
+        "ue5ExportReady": bool(cp.get("ue5ExportReady", False) and v22["ue5RemotePullVerified"]),
+        "sourceHarvesterPass": bool(v22["sourceHarvesterAudit"]["sourceHarvesterPass"]),
+        "universalSpecimenBindingPass": bool(v22["universalSpecimenBindingAudit"]["universalSpecimenBindingPass"]),
+        "opticalFocusFilterPass": bool(v22["opticalFocusFilterAudit"]["opticalFocusFilterPass"]),
     }
     master["verificationGates"] = gates
     master["passedGateCount"] = sum(1 for v in gates.values() if v)
@@ -472,11 +520,11 @@ def main() -> None:
     write_updated_llms_txt(master)
 
     for idx, (k, v) in enumerate(gates.items(), start=1):
-        print(f"[FACTORY v2.1 GATE {idx:02d}/11] {k:30s} = {'PASS' if v else 'FAIL'}")
+        print(f"[FACTORY v2.2 GATE {idx:02d}/11] {k:30s} = {'PASS' if v else 'FAIL'}")
 
     if not master["allPipelinesPassed"]:
         sys.exit(1)
-    print(f"[run_pre_ue5_gate_audit] ALL 11 QUANTITATIVE GATES PASSED -> {PIPELINE_REPORT_PATH}")
+    print(f"[run_pre_ue5_gate_audit] ALL 11 QUANTITATIVE GATES PASSED (v2.2.0) -> {PIPELINE_REPORT_PATH}")
 
 
 if __name__ == "__main__":

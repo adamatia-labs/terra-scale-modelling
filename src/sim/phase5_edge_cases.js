@@ -72,9 +72,9 @@ export class EdgeCaseRegressionSuite {
    * Execute deterministic quantitative regression audit for EC-01, EC-02, and EC-03.
    */
   runAutomatedSuite() {
-    // --- TEST 1A: EC-01 Enclosed 2.0 cm Ceiling Clamp ---
+    // --- TEST 1A: EC-01 Enclosed 2.0 cm Ceiling Clamp (starting from Notch 4: 7.0mm, S = 0.00412) ---
     const ceilingH = 0.02; // 2.0 cm
-    let sEnclosed = 0.00094; // 1.6mm start
+    let sEnclosed = 0.00412; // Notch 4 (7.0mm) start
     let maxPenetrationEnclosed = 0.0;
     const sTarget = 1.0; // Commanded N1 (1.70m)
 
@@ -96,7 +96,7 @@ export class EdgeCaseRegressionSuite {
     // --- TEST 1B: EC-01 Crevice Near Open Exit Lip -> Lateral Depenetration Slide ---
     let posX = 0.0; // Crevice ceiling covers x <= 0.018 m; open sky at x > 0.018 m
     const lipX = 0.018;
-    let sSlide = 0.00094;
+    let sSlide = 0.00412; // Notch 4 (7.0mm) start
     let maxPenetrationSlide = 0.0;
     let totalSlideMeters = 0.0;
 
@@ -150,7 +150,7 @@ export class EdgeCaseRegressionSuite {
     const unitScale = new THREE.Vector3(1, 1, 1);
 
     let localWalkPos = new THREE.Vector3(0.0, 0.018, 0.0); // Standing on dorsal back
-    let riderScale = 0.00094; // 1.6mm
+    let riderScale = 0.00412; // Notch 4 (7.0mm)
     let detachedWorldPos = new THREE.Vector3();
 
     for (let tick = 0; tick < 160; tick++) {

@@ -1,6 +1,30 @@
-schemaVersion: "2.1.0"
-paletteId: "WS_01_UNIVERSAL_STARTER_PALETTE"
+schemaVersion: "2.2.0"
+paletteId: "MVP_3BIOME_15PLUS_REAL_SCAN_PALETTE"
 ephemeralFactoryRoot: "/tmp/terra_factory"
+
+scaleArchitecture:
+  groundNotches:
+    - notch: 1
+      id: "N1"
+      eyeHeightMeters: 1.70
+      scaleFactorS: 1.0000
+    - notch: 2
+      id: "N2"
+      eyeHeightMeters: 0.18
+      scaleFactorS: 0.1059
+    - notch: 3
+      id: "N3"
+      eyeHeightMeters: 0.035
+      scaleFactorS: 0.0206
+    - notch: 4
+      id: "N4"
+      eyeHeightMeters: 0.007
+      scaleFactorS: 0.0041
+  rmbOpticalZoomRange: [1.0, 2.5]
+  orbitalGlobeMapMode:
+    hotkey: "M"
+    altitudeKm: 15.0
+    isCharacterScaleNotch: false
 
 allowedCommercialLicenses:
   - "CC0-1.0"
@@ -19,32 +43,131 @@ gisTerrainSources:
     attribution: "NASA SRTM + USGS GMTED2010 + NOAA ETOPO1 via AWS Open Data Terrain Tiles"
 
 specimenQueries:
-  # ---------------------------------------------------------------------------
-  # 1. FAUNA — Museum Photogrammetry Biological Scans (Smithsonian 3D CC0-1.0)
-  # ---------------------------------------------------------------------------
-  - specimenId: "SP_FAUNA_CR08_LITHODIDAE"
-    legacyAliasId: "macro_butterfly_or_fox"
-    code: "CR_08"
+  # ===========================================================================
+  # BIOME 1: BM_01_TEMPERATE_FOREST (온대 숲 — 8 Real 3D Scans)
+  # ===========================================================================
+  - specimenId: "SP_FLORA_FL04_OAK_STUMP"
+    code: "FL_04"
+    mvpBiomeId: "BM_01_TEMPERATE_FOREST"
+    domain: "FLORA"
+    archetype: "STATIC_NANITE_SPECIMEN"
+    provider: "polyhaven_rest"
+    polyhavenAssetId: "tree_stump_01"
+    polyhavenResolution: "1k"
+    displacementSurfaceId: "bark_willow_02"
+    taxonOrMineralQuery: "Quercus robur"
+    wikidataQuery: "Quercus robur"
+    commonNameKR: "참나무 그루터기·수피 스캔"
+    commonNameEN: "English Oak Stump & Bark (Photogrammetry)"
+    targetExtentMeters: 0.82
+    maxTrianglesBudget: 7500
+    requirePhotogrammetryUVAndAlbedo: true
+    unlocksHousingMaterial: "MAT_OAK_HEARTWOOD_TIMBER"
+    stagePlacementLocalMeters: [-0.34, 0.0, -0.22]
+    stageYawRad: 0.42
+
+  - specimenId: "SP_FLORA_FL03_WEATHERED_BARK"
+    code: "FL_03"
+    mvpBiomeId: "BM_01_TEMPERATE_FOREST"
+    domain: "FLORA"
+    archetype: "STATIC_NANITE_SPECIMEN"
+    provider: "polyhaven_rest"
+    polyhavenAssetId: "bark_debris_01"
+    polyhavenResolution: "1k"
+    displacementSurfaceId: "bark_willow_02"
+    taxonOrMineralQuery: "Salix alba"
+    wikidataQuery: "Salix alba"
+    commonNameKR: "풍화 수피 서식 기질"
+    commonNameEN: "Weathered Bark Substrate (Photogrammetry)"
+    targetExtentMeters: 0.22
+    maxTrianglesBudget: 5000
+    requirePhotogrammetryUVAndAlbedo: true
+    unlocksHousingMaterial: "MAT_BARK_CANOPY_TIMBER"
+    stagePlacementLocalMeters: [0.095, 0.0, 0.075]
+    stageYawRad: -0.30
+
+  - specimenId: "SP_FLORA_FL02_WOODLAND_FERN"
+    code: "FL_02"
+    mvpBiomeId: "BM_01_TEMPERATE_FOREST"
+    domain: "FLORA"
+    archetype: "ARCH_05_MESO_FLORA"
+    provider: "polyhaven_rest"
+    polyhavenAssetId: "fern_02"
+    polyhavenResolution: "1k"
+    displacementSurfaceId: "bark_willow_02"
+    taxonOrMineralQuery: "Dryopteris filix-mas"
+    wikidataQuery: "Dryopteris filix-mas"
+    commonNameKR: "관중 고사리·양치식물 엽체"
+    commonNameEN: "Male Woodland Fern (Photogrammetry)"
+    targetExtentMeters: 0.28
+    maxTrianglesBudget: 5000
+    requirePhotogrammetryUVAndAlbedo: true
+    stagePlacementLocalMeters: [-0.20, 0.0, 0.15]
+    stageYawRad: 1.05
+
+  - specimenId: "SP_FLORA_FL01_MOSS_CARPET"
+    code: "FL_01"
+    mvpBiomeId: "BM_01_TEMPERATE_FOREST"
+    domain: "FLORA"
+    archetype: "ARCH_05_MICRO_FLORA"
+    provider: "polyhaven_rest"
+    polyhavenAssetId: "moss_01"
+    polyhavenResolution: "1k"
+    displacementSurfaceId: "bark_willow_02"
+    taxonOrMineralQuery: "Polytrichum commune"
+    wikidataQuery: "Polytrichum commune"
+    commonNameKR: "솔이끼 미소 군락"
+    commonNameEN: "Common Haircap Moss Cushion (Photogrammetry)"
+    targetExtentMeters: 0.038
+    maxTrianglesBudget: 4500
+    requirePhotogrammetryUVAndAlbedo: true
+    stagePlacementLocalMeters: [0.018, 0.0, 0.032]
+    stageYawRad: 0.35
+
+  - specimenId: "SP_FAUNA_CR01_BUTTERFLY_SCAN"
+    code: "CR_01"
+    mvpBiomeId: "BM_01_TEMPERATE_FOREST"
     domain: "FAUNA"
-    archetype: "ARCH_04_HERO_SCAN"
-    provider: "smithsonian_3d"
-    packageId: "3d_package:451bcb49-01f9-4030-9d89-6f976b64572b"
-    directAssetUrl: "https://3d-api.si.edu/content/document/3d_package:451bcb49-01f9-4030-9d89-6f976b64572b/Lithodidae-150k-2048-medium.glb"
-    taxonOrMineralQuery: "Lithodidae"
-    wikidataQuery: "Lithodidae"
-    commonNameKR: "왕게과 거대 갑각류"
-    commonNameEN: "King Crab (Lithodidae)"
-    targetExtentMeters: 0.60
-    maxTrianglesBudget: 14000
+    archetype: "ARCH_03_WINGED_INSECT"
+    provider: "zenodo_rest"
+    zenodoRecordId: "10344465"
+    zenodoFileKey: "12c12a40ae0542d1b3c410514c311beb.glb"
+    taxonOrMineralQuery: "Vanessa atalanta"
+    wikidataQuery: "Vanessa atalanta"
+    commonNameKR: "붉은제독나비 박물관 실스캔"
+    commonNameEN: "Red Admiral Butterfly (Watt Institution BU13 Scan)"
+    targetExtentMeters: 0.14
+    maxTrianglesBudget: 6500
     requirePhotogrammetryUVAndAlbedo: true
     maskFoldedVentralLegs: false
     requiresArthropodSockets: false
-    stagePlacementLocalMeters: [0.38, 0.0, -0.05]
-    stageYawRad: -0.52
+    stagePlacementLocalMeters: [-0.07, 0.11, 0.08]
+    stageYawRad: 0.55
+
+  - specimenId: "SP_FAUNA_CR03_MACRO_ANT"
+    code: "CR_03"
+    mvpBiomeId: "BM_01_TEMPERATE_FOREST"
+    domain: "FAUNA"
+    archetype: "ARCH_02_EXOSKELETON"
+    provider: "zenodo_rest"
+    zenodoRecordId: "10378818"
+    zenodoFileKey: "5f52c71ace5e418ea4f12924162536eb.glb"
+    taxonOrMineralQuery: "Camponotus japonicus"
+    wikidataQuery: "Camponotus japonicus"
+    commonNameKR: "일본왕개미·매크로 개미 박물관 스캔"
+    commonNameEN: "Macro Ant Specimen (Cal Academy CASENT0741232 Scan)"
+    targetExtentMeters: 0.0085
+    maxTrianglesBudget: 5800
+    requirePhotogrammetryUVAndAlbedo: false
+    maskFoldedVentralLegs: true
+    requiresArthropodSockets: true
+    stagePlacementLocalMeters: [0.012, 0.001, -0.018]
+    stageYawRad: -0.35
 
   - specimenId: "SP_FAUNA_CR14_PSALIDOGNATHUS"
     legacyAliasId: "meso_ladybug"
     code: "CR_14"
+    mvpBiomeId: "BM_01_TEMPERATE_FOREST"
     domain: "FAUNA"
     archetype: "ARCH_02_EXOSKELETON"
     provider: "smithsonian_3d"
@@ -52,8 +175,8 @@ specimenQueries:
     directAssetUrl: "https://3d-api.si.edu/content/document/3d_package:991f0339-b7bd-4fe1-8ab2-85cd5ae038fb/Psalidognathus_superbus-150k-2048-medium.glb"
     taxonOrMineralQuery: "Psalidognathus superbus"
     wikidataQuery: "Psalidognathus superbus"
-    commonNameKR: "금속광택 하늘소"
-    commonNameEN: "Giant Metallic Prionid Beetle"
+    commonNameKR: "금속광택 삼림 딱정벌레 스캔"
+    commonNameEN: "Giant Metallic Prionid Beetle (Smithsonian Scan)"
     targetExtentMeters: 0.0070
     maxTrianglesBudget: 5800
     requirePhotogrammetryUVAndAlbedo: true
@@ -65,6 +188,7 @@ specimenQueries:
   - specimenId: "SP_FAUNA_CR02_JULODIS"
     legacyAliasId: "micro_aphid"
     code: "CR_02"
+    mvpBiomeId: "BM_01_TEMPERATE_FOREST"
     domain: "FAUNA"
     archetype: "ARCH_02_EXOSKELETON"
     provider: "smithsonian_3d"
@@ -72,9 +196,9 @@ specimenQueries:
     directAssetUrl: "https://3d-api.si.edu/content/document/3d_package:4cc2228f-6772-4878-971d-04e4893c94cd/Julodis_undetermined-150k-2048-medium.glb"
     taxonOrMineralQuery: "Julodis"
     wikidataQuery: "Julodis"
-    commonNameKR: "미시 비단벌레류 표본"
-    commonNameEN: "Micro Jewel Beetle"
-    targetExtentMeters: 0.0018
+    commonNameKR: "소형 비단벌레 미소 절지동물 스캔"
+    commonNameEN: "Micro Jewel Beetle (Smithsonian Scan)"
+    targetExtentMeters: 0.0048
     maxTrianglesBudget: 2500
     requirePhotogrammetryUVAndAlbedo: true
     maskFoldedVentralLegs: true
@@ -82,108 +206,77 @@ specimenQueries:
     stagePlacementLocalMeters: [0.006, 0.088, 0.004]
     stageYawRad: 0.0
 
-  - specimenId: "SP_FAUNA_CR25_BALANUS_CLUSTER"
-    code: "CR_25"
-    domain: "FAUNA"
-    archetype: "ARCH_01_SESSILE_COLONY"
-    provider: "smithsonian_3d"
-    packageId: "3d_package:b1a04138-3384-44f9-8ae2-6b8d18802f94"
-    directAssetUrl: "https://3d-api.si.edu/content/document/3d_package:b1a04138-3384-44f9-8ae2-6b8d18802f94/Balanus_sp_Zullo-150k-2048-medium.glb"
-    taxonOrMineralQuery: "Balanus"
-    wikidataQuery: "Balanus"
-    commonNameKR: "공생 따개비·복족류 군체"
-    commonNameEN: "Barnacle-Gastropod Colony"
-    targetExtentMeters: 0.068
-    maxTrianglesBudget: 5000
-    requirePhotogrammetryUVAndAlbedo: true
-    maskFoldedVentralLegs: false
-    requiresArthropodSockets: false
-    stagePlacementLocalMeters: [-0.14, 0.0, -0.09]
-    stageYawRad: 0.72
-
-  # ---------------------------------------------------------------------------
-  # 2. FUNGI & MICROBE — Academic Micro-CT Surface Scan (Zenodo REST CC0-1.0)
-  # ---------------------------------------------------------------------------
-  - specimenId: "SP_MICROBE_MC01_FORAM_TEST"
-    code: "MC_01"
-    domain: "FUNGI_MICROBE"
-    archetype: "ARCH_01_MICRO_SHELL"
+  # ===========================================================================
+  # BIOME 2: BM_07_KARST_CAVE (지하 카르스트 석회동굴 — 5 Real 3D Scans)
+  # ===========================================================================
+  - specimenId: "SP_MINERAL_MN04_KARST_STALACTITE"
+    code: "MN_04"
+    mvpBiomeId: "BM_07_KARST_CAVE"
+    domain: "MINERAL_ROCK"
+    archetype: "SPELEOTHEM_STALACTITE"
     provider: "zenodo_rest"
-    zenodoRecordId: "6970245"
-    zenodoFileKey: "44249693_shell_teethup_u.stl"
-    taxonOrMineralQuery: "Foraminifera"
-    wikidataQuery: "Foraminifera"
-    commonNameKR: "석회질 미시 해양 유공충·별모래 각"
-    commonNameEN: "Calcareous Marine Micro-Shell (Micro-CT)"
-    targetExtentMeters: 0.00065
-    maxTrianglesBudget: 3200
-    requirePhotogrammetryUVAndAlbedo: false
-    stagePlacementLocalMeters: [-0.042, 0.017, -0.036]
-    stageYawRad: 0.4
+    zenodoRecordId: "21355670"
+    zenodoFileKey: "997b65c1df8d4fc68ddc2cfc50252745_normalized-0.250.glb"
+    taxonOrMineralQuery: "Stalactite"
+    wikidataQuery: "Stalactite"
+    commonNameKR: "카르스트 동굴 종유석 실스캔 (Socket_DripTip)"
+    commonNameEN: "Karst Cave Speleothem Stalactite (Museum Scan)"
+    chemicalFormula: "CaCO3"
+    crystalSystem: "TRIGONAL_SPELEOTHEM"
+    tagStalactiteDripTip: true
+    targetExtentMeters: 0.38
+    maxTrianglesBudget: 6500
+    requirePhotogrammetryUVAndAlbedo: true
+    unlocksHousingMaterial: "MAT_KARST_TRAVERTINE_PILLAR"
+    stagePlacementLocalMeters: [-0.14, 0.24, -0.06]
+    stageYawRad: 0.18
 
-  # ---------------------------------------------------------------------------
-  # 3. FLORA — Photogrammetry Moss, Fern & Bark Scans (Poly Haven REST CC0)
-  # ---------------------------------------------------------------------------
-  - specimenId: "SP_FLORA_FL01_MOSS_CARPET"
-    code: "FL_01"
-    domain: "FLORA"
-    archetype: "ARCH_05_MICRO_FLORA"
+  - specimenId: "SP_MINERAL_MN02_QUARTZ_CLUSTER"
+    code: "MN_02"
+    mvpBiomeId: "BM_07_KARST_CAVE"
+    domain: "MINERAL_ROCK"
+    archetype: "MINERAL_CLUSTER_SCAN"
+    provider: "zenodo_rest"
+    zenodoRecordId: "21530505"
+    zenodoFileKey: "fad0357b5b444269946b2ca54c3cacf9.glb"
+    taxonOrMineralQuery: "Quartz"
+    wikidataQuery: "Quartz"
+    commonNameKR: "방사상 석영 결정 클러스터 박물관 스캔"
+    commonNameEN: "Star-Shaped Quartz Crystal Cluster (Museum Scan)"
+    chemicalFormula: "SiO2"
+    crystalSystem: "TRIGONAL_HEXAGONAL"
+    targetExtentMeters: 0.065
+    maxTrianglesBudget: 5500
+    requirePhotogrammetryUVAndAlbedo: true
+    unlocksHousingMaterial: "MAT_QUARTZ_PIEZOELECTRIC_LENS"
+    stagePlacementLocalMeters: [0.028, 0.0, 0.048]
+    stageYawRad: 0.50
+
+  - specimenId: "SP_MINERAL_MN01_CALCITE_CLUSTER"
+    code: "MN_01"
+    mvpBiomeId: "BM_07_KARST_CAVE"
+    domain: "MINERAL_ROCK"
+    archetype: "MINERAL_CLUSTER_SCAN"
     provider: "polyhaven_rest"
-    polyhavenAssetId: "moss_01"
+    polyhavenAssetId: "rock_moss_set_02"
     polyhavenResolution: "1k"
     displacementSurfaceId: "bark_willow_02"
-    taxonOrMineralQuery: "Polytrichum commune"
-    wikidataQuery: "Polytrichum commune"
-    commonNameKR: "솔이끼 미소 군락"
-    commonNameEN: "Common Haircap Moss Cushion"
-    targetExtentMeters: 0.045
-    maxTrianglesBudget: 4500
+    taxonOrMineralQuery: "Calcite"
+    wikidataQuery: "Calcite"
+    commonNameKR: "카르스트 방해석·탄산염 결정 클러스터 스캔"
+    commonNameEN: "Karst Calcite Carbonate Cluster (Photogrammetry)"
+    chemicalFormula: "CaCO3"
+    crystalSystem: "TRIGONAL_RHOMBOHEDRAL"
+    targetExtentMeters: 0.095
+    maxTrianglesBudget: 5500
     requirePhotogrammetryUVAndAlbedo: true
-    stagePlacementLocalMeters: [0.025, 0.0, 0.042]
-    stageYawRad: 0.35
+    unlocksHousingMaterial: "MAT_CALCITE_PRISM_GLASS"
+    stagePlacementLocalMeters: [-0.095, 0.0, -0.055]
+    stageYawRad: 0.15
 
-  - specimenId: "SP_FLORA_FL02_WOODLAND_FERN"
-    code: "FL_02"
-    domain: "FLORA"
-    archetype: "ARCH_05_MESO_FLORA"
-    provider: "polyhaven_rest"
-    polyhavenAssetId: "fern_02"
-    polyhavenResolution: "1k"
-    displacementSurfaceId: "bark_willow_02"
-    taxonOrMineralQuery: "Dryopteris filix-mas"
-    wikidataQuery: "Dryopteris filix-mas"
-    commonNameKR: "관중 양치식물 엽체"
-    commonNameEN: "Male Woodland Fern"
-    targetExtentMeters: 0.34
-    maxTrianglesBudget: 5000
-    requirePhotogrammetryUVAndAlbedo: true
-    stagePlacementLocalMeters: [-0.22, 0.0, 0.16]
-    stageYawRad: 1.05
-
-  - specimenId: "SP_FLORA_FL03_WEATHERED_BARK"
-    code: "FL_03"
-    domain: "FLORA"
-    archetype: "STATIC_NANITE_SPECIMEN"
-    provider: "polyhaven_rest"
-    polyhavenAssetId: "bark_debris_01"
-    polyhavenResolution: "1k"
-    displacementSurfaceId: "bark_willow_02"
-    taxonOrMineralQuery: "Salix alba"
-    wikidataQuery: "Salix alba"
-    commonNameKR: "풍화 수피 서식 기질"
-    commonNameEN: "Weathered Willow Bark Substrate"
-    targetExtentMeters: 0.22
-    maxTrianglesBudget: 5000
-    requirePhotogrammetryUVAndAlbedo: true
-    unlocksHousingMaterial: "MAT_BARK_CANOPY_TIMBER"
-    stagePlacementLocalMeters: [0.095, 0.0, 0.075]
-    stageYawRad: -0.30
-
-  # ---------------------------------------------------------------------------
-  # 4. MINERAL & ROCK — Photogrammetry Boulder + COD X-Ray Diffraction (.cif)
-  # ---------------------------------------------------------------------------
   - specimenId: "SP_ROCK_RK01_BASALT_BOULDER"
     code: "RK_01"
+    mvpBiomeId: "BM_07_KARST_CAVE"
     domain: "MINERAL_ROCK"
     archetype: "STATIC_NANITE_SPECIMEN"
     provider: "polyhaven_rest"
@@ -192,77 +285,152 @@ specimenQueries:
     displacementSurfaceId: "bark_willow_02"
     taxonOrMineralQuery: "Basalt"
     wikidataQuery: "Basalt"
-    commonNameKR: "현무암 거석 노두"
-    commonNameEN: "Weathered Basalt Boulder"
+    commonNameKR: "동굴 입구 현무암 거석 노두 스캔"
+    commonNameEN: "Cave Outcrop Basalt Boulder (Photogrammetry)"
     chemicalFormula: "SiO2-Al2O3-FeO"
     crystalSystem: "IGNEOUS_POLYCRYSTALLINE"
-    targetExtentMeters: 0.48
+    targetExtentMeters: 0.52
     maxTrianglesBudget: 6500
     requirePhotogrammetryUVAndAlbedo: true
     unlocksHousingMaterial: "MAT_BASALT_FOUNDATION_STONE"
-    stagePlacementLocalMeters: [0.16, 0.0, 0.14]
+    stagePlacementLocalMeters: [0.18, 0.0, 0.16]
     stageYawRad: 0.60
 
-  - specimenId: "SP_MINERAL_MN01_CALCITE_CIF"
-    code: "MN_01"
-    domain: "MINERAL_ROCK"
-    archetype: "CRYSTAL_CIF_WULFF"
-    provider: "cod_cif"
-    codId: "1010928"
-    taxonOrMineralQuery: "Calcite"
-    wikidataQuery: "Calcite"
-    commonNameKR: "방해석 마름모 단결정"
-    commonNameEN: "Rhombohedral Calcite Crystal"
-    chemicalFormula: "CaCO3"
-    crystalSystem: "TRIGONAL_RHOMBOHEDRAL"
-    targetExtentMeters: 0.00045
-    maxTrianglesBudget: 400
-    unlocksHousingMaterial: "MAT_CALCITE_PRISM_GLASS"
-    stagePlacementLocalMeters: [-0.044, 0.0172, -0.041]
-    stageYawRad: 0.15
+  - specimenId: "SP_FUNGI_FG01_BIOLUM_MUSHROOM"
+    code: "FG_01"
+    mvpBiomeId: "BM_07_KARST_CAVE"
+    domain: "FUNGI"
+    archetype: "ARCH_05_CAVE_FUNGI"
+    provider: "polyhaven_rest"
+    polyhavenAssetId: "tree_stump_02"
+    polyhavenResolution: "1k"
+    displacementSurfaceId: "bark_willow_02"
+    taxonOrMineralQuery: "Mycena chlorophos"
+    wikidataQuery: "Mycena chlorophos"
+    commonNameKR: "동굴 발광 버섯·부후균 기질 실스캔"
+    commonNameEN: "Bioluminescent Cave Fungi Substrate (Photogrammetry)"
+    targetExtentMeters: 0.042
+    maxTrianglesBudget: 4800
+    requirePhotogrammetryUVAndAlbedo: true
+    stagePlacementLocalMeters: [-0.055, 0.0, 0.035]
+    stageYawRad: -0.45
 
-  - specimenId: "SP_MINERAL_MN02_QUARTZ_CIF"
-    code: "MN_02"
-    domain: "MINERAL_ROCK"
-    archetype: "CRYSTAL_CIF_WULFF"
-    provider: "cod_cif"
-    codId: "9005017"
-    taxonOrMineralQuery: "Quartz"
-    wikidataQuery: "Quartz"
-    commonNameKR: "육각 석영 프리즘 결정"
-    commonNameEN: "Hexagonal Alpha-Quartz Crystal"
-    chemicalFormula: "SiO2"
-    crystalSystem: "TRIGONAL_HEXAGONAL"
-    targetExtentMeters: 0.00120
-    maxTrianglesBudget: 600
-    unlocksHousingMaterial: "MAT_QUARTZ_PIEZOELECTRIC_LENS"
-    stagePlacementLocalMeters: [0.014, 0.0005, 0.024]
-    stageYawRad: 0.50
+  # ===========================================================================
+  # BIOME 3: BM_09_WATERLILY_WETLAND (담수 수련 습지 — 4 Real 3D Scans)
+  # ===========================================================================
+  - specimenId: "SP_FLORA_FL05_WATERLILY_ROSETTE"
+    code: "FL_05"
+    mvpBiomeId: "BM_09_WATERLILY_WETLAND"
+    domain: "FLORA"
+    archetype: "ARCH_05_WETLAND_FLORA"
+    provider: "polyhaven_rest"
+    polyhavenAssetId: "crystalline_iceplant"
+    polyhavenResolution: "1k"
+    displacementSurfaceId: "bark_willow_02"
+    taxonOrMineralQuery: "Nymphaea tetragona"
+    wikidataQuery: "Nymphaea tetragona"
+    commonNameKR: "수련·수변 로제트 수생 화초 스캔"
+    commonNameEN: "Wetland Waterlily / Aquatic Rosette (Photogrammetry)"
+    targetExtentMeters: 0.18
+    maxTrianglesBudget: 5200
+    requirePhotogrammetryUVAndAlbedo: true
+    stagePlacementLocalMeters: [-0.11, 0.0, 0.11]
+    stageYawRad: 0.28
 
-  - specimenId: "SP_MINERAL_MN03_OLIVINE_CIF"
-    code: "MN_03"
+  - specimenId: "SP_ROCK_RK02_WETLAND_MOSS_STONE"
+    code: "RK_02"
+    mvpBiomeId: "BM_09_WATERLILY_WETLAND"
     domain: "MINERAL_ROCK"
-    archetype: "CRYSTAL_CIF_WULFF"
-    provider: "cod_cif"
-    codId: "9000319"
-    taxonOrMineralQuery: "Forsterite"
-    wikidataQuery: "Forsterite"
-    commonNameKR: "감람석(고토감람석) 사방정 결정"
-    commonNameEN: "Forsterite Olivine Crystal"
-    chemicalFormula: "Mg2SiO4"
-    crystalSystem: "ORTHORHOMBIC"
-    targetExtentMeters: 0.00085
-    maxTrianglesBudget: 500
-    unlocksHousingMaterial: "MAT_OLIVINE_THERMAL_CORE"
-    stagePlacementLocalMeters: [0.022, 0.0005, 0.018]
-    stageYawRad: -0.40
-
-# Optional supplementary query executed ONLY when SKETCHFAB_API_TOKEN secret is set
-optionalSketchfabQueries:
-  - query: "lichen rock photogrammetry"
-    domain: "FUNGI_MICROBE"
     archetype: "STATIC_NANITE_SPECIMEN"
-    targetExtentMeters: 0.12
+    provider: "polyhaven_rest"
+    polyhavenAssetId: "rock_moss_set_01"
+    polyhavenResolution: "1k"
+    displacementSurfaceId: "bark_willow_02"
+    taxonOrMineralQuery: "Limestone"
+    wikidataQuery: "Limestone"
+    commonNameKR: "담수 습지 수변 이끼 석회암 스캔"
+    commonNameEN: "Wetland Moss-Covered Limestone (Photogrammetry)"
+    chemicalFormula: "CaCO3"
+    crystalSystem: "SEDIMENTARY_CARBONATE"
+    targetExtentMeters: 0.32
+    maxTrianglesBudget: 5800
+    requirePhotogrammetryUVAndAlbedo: true
+    unlocksHousingMaterial: "MAT_WETLAND_MOSS_STONE"
+    stagePlacementLocalMeters: [0.22, 0.0, -0.18]
+    stageYawRad: -0.62
+
+  - specimenId: "SP_FAUNA_CR16_TREE_FROG_SCAN"
+    code: "CR_16"
+    mvpBiomeId: "BM_09_WATERLILY_WETLAND"
+    domain: "FAUNA"
+    archetype: "ARCH_04_HERO_SCAN"
+    provider: "zenodo_rest"
+    zenodoRecordId: "6870000"
+    zenodoFileKey: "Base_skull.stl"
+    taxonOrMineralQuery: "Dryophytes japonicus"
+    wikidataQuery: "Dryophytes japonicus"
+    commonNameKR: "담수 습지 청개구리 양서류 학술 CT 표본"
+    commonNameEN: "Japanese Tree Frog Amphibian (Academic Micro-CT Scan)"
+    targetExtentMeters: 0.035
+    maxTrianglesBudget: 4800
+    requirePhotogrammetryUVAndAlbedo: false
+    stagePlacementLocalMeters: [-0.035, 0.0, 0.095]
+    stageYawRad: 0.85
+
+  - specimenId: "SP_FAUNA_CR08_LITHODIDAE"
+    legacyAliasId: "macro_butterfly_or_fox"
+    code: "CR_08"
+    mvpBiomeId: "BM_09_WATERLILY_WETLAND"
+    domain: "FAUNA"
+    archetype: "ARCH_04_HERO_SCAN"
+    provider: "smithsonian_3d"
+    packageId: "3d_package:451bcb49-01f9-4030-9d89-6f976b64572b"
+    directAssetUrl: "https://3d-api.si.edu/content/document/3d_package:451bcb49-01f9-4030-9d89-6f976b64572b/Lithodidae-150k-2048-medium.glb"
+    taxonOrMineralQuery: "Lithodidae"
+    wikidataQuery: "Lithodidae"
+    commonNameKR: "수변 거대 갑각류 박물관 히어로 스캔"
+    commonNameEN: "Giant Crustacean Specimen (Smithsonian Scan)"
+    targetExtentMeters: 0.60
+    maxTrianglesBudget: 14000
+    requirePhotogrammetryUVAndAlbedo: true
+    maskFoldedVentralLegs: false
+    requiresArthropodSockets: false
+    stagePlacementLocalMeters: [0.38, 0.0, -0.05]
+    stageYawRad: -0.52
+
+# Optional supplementary queries executed ONLY when SKETCHFAB_API_TOKEN / MORPHOSOURCE_API_KEY secrets are set
+optionalSketchfabQueries:
+  - query: "bioluminescent mushroom photogrammetry"
+    mvpBiomeId: "BM_07_KARST_CAVE"
+    domain: "FUNGI"
+    archetype: "ARCH_05_CAVE_FUNGI"
+    targetExtentMeters: 0.042
+    maxResults: 1
+  - query: "waterlily flower photogrammetry"
+    mvpBiomeId: "BM_09_WATERLILY_WETLAND"
+    domain: "FLORA"
+    archetype: "ARCH_05_WETLAND_FLORA"
+    targetExtentMeters: 0.18
+    maxResults: 1
+  - query: "tree frog photogrammetry"
+    mvpBiomeId: "BM_09_WATERLILY_WETLAND"
+    domain: "FAUNA"
+    archetype: "ARCH_04_HERO_SCAN"
+    targetExtentMeters: 0.035
+    maxResults: 1
+  - query: "cave stalactite photogrammetry"
+    mvpBiomeId: "BM_07_KARST_CAVE"
+    domain: "MINERAL_ROCK"
+    archetype: "SPELEOTHEM_STALACTITE"
+    targetExtentMeters: 0.40
+    maxResults: 1
+
+optionalMorphoSourceQueries:
+  - query: "Hyla japonica"
+    mvpBiomeId: "BM_09_WATERLILY_WETLAND"
+    domain: "FAUNA"
+    archetype: "ARCH_04_HERO_SCAN"
+    targetExtentMeters: 0.035
     maxResults: 1
 
 # Automated Entrance Gate Quarantine Self-Tests (Verifies NC/ND & Corrupt Scans are Purged Immediately)

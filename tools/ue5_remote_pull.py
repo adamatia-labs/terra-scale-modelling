@@ -2,18 +2,19 @@
 """
 Step 5.2 — Standalone UE5 Remote HTTPS Incremental Specimen Sync Client (`tools/ue5_remote_pull.py`)
 
-Zero-Clone Design:
+Zero-Clone Design (`v2.2` — 4-Stage Scale & MVP 15-Specimen Edition):
   - Copy this single file into any Unreal Engine 5.4+ project (or execute via `UnrealEditor-Cmd.exe`
     / Tools -> Execute Python Script / Editor Utility Widget button) WITHOUT cloning the
     `terra-scale-modelling` pipeline repository.
   - Workflow:
       1. Queries GitHub Releases (`latest-specimens` rolling tag) via HTTPS REST API and fetches
-         `specimen_manifest.json` (`schemaVersion: "2.1.0"`) into memory.
+         `specimen_manifest.json` (`schemaVersion: "2.2.0"`) into memory.
       2. Diffs `outputs.ue5GlbSha256` against `<ProjectSavedDir>/TerraScaleSync/ue5_sync_state.json`
          so ONLY new or changed specimens are downloaded.
       3. Streams changed assets into an OS-ephemeral temporary buffer (`tempfile.TemporaryDirectory`),
          imports them into `/Game/TerraScale/Specimens/<Domain>/` via UE5 Interchange, attaches
-         `socketsCm` directly in Centimeters (`1 UU = 1 cm`, explicitly preventing `x100` double-scaling!),
+         `socketsCm` directly in Centimeters (`1 UU = 1 cm`, including `Socket_Leg_L1..R3` and
+         stalactite `Socket_DripTip`, explicitly preventing `x100` double-scaling!),
          and writes the Universal Codex registry JSON for `DA_UniversalSpecimenSpec`.
       4. Immediately destroys the temporary download buffer (`shutil.rmtree`) in a `finally:` block.
 """
@@ -40,7 +41,7 @@ except ImportError:
 DEFAULT_GITHUB_REPO = "adamatia-labs/terra-scale-modelling"
 DEFAULT_RELEASE_TAG = "latest-specimens"
 DEFAULT_UE5_CONTENT_ROOT = "/Game/TerraScale/Specimens"
-USER_AGENT = "TerraScale-UE5-RemotePull/2.1"
+USER_AGENT = "TerraScale-UE5-RemotePull/2.2"
 
 
 def _github_headers() -> dict[str, str]:
@@ -254,7 +255,7 @@ def sync_specimens_from_github_release(
                 synced_hashes[spec["specimenId"]] = actual_sha
                 imported_records.append(imp_res)
 
-        prev_state["schemaVersion"] = manifest.get("schemaVersion", "2.1.0")
+        prev_state["schemaVersion"] = manifest.get("schemaVersion", "2.2.0")
         state_path.write_text(json.dumps(prev_state, indent=2, ensure_ascii=False), encoding="utf-8")
     finally:
         shutil.rmtree(tmp_dir, ignore_errors=True)

@@ -59,7 +59,7 @@ export class EcologySymbiosisFSM {
       const t = 0.65 + i * 0.022;
       const ang = (i % 2 === 0 ? -0.22 : 0.24) + i * 0.04;
       const mesh = microTemplate.clone(true);
-      mesh.scale.setScalar(1.0); // 1.8mm
+      mesh.scale.setScalar(0.42); // Visual sap-feeding producer scale on 1.5cm stem
       this._placeOnStem(mesh, t, ang, 0.0);
       this.group.add(mesh);
 

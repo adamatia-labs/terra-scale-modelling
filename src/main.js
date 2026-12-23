@@ -11,6 +11,7 @@ import {
 import { EcologySymbiosisFSM } from "./sim/phase3_symbiosis_fsm.js";
 import { VatBioStormManager } from "./sim/phase4_vat_swarm.js";
 import { EdgeCaseRegressionSuite } from "./sim/phase5_edge_cases.js";
+import { DWELL_REQUIRED_SECONDS, OpticalFocusViewfinder } from "./sim/phase6_optical_focus_viewfinder.js";
 
 /**
  * TERRA SCALE — Pre-UE5 Pipeline & Simulation Sandbox Final Verification Gate (Phases 1~5)
@@ -398,9 +399,12 @@ async function init() {
   const worldRoot = new THREE.Group();
   scene.add(worldRoot);
 
-  // Load all processed pipeline & VAT buffers in parallel
-  const [report, demBuf, splatBuf, anchorsJson, swarmMeshJson, vatBuf] = await Promise.all([
+  // Load all processed pipeline, Universal Specimen Manifest (v2.1.0), & VAT buffers in parallel
+  const [report, specimenManifest, demBuf, splatBuf, anchorsJson, swarmMeshJson, vatBuf] = await Promise.all([
     fetch("./processed/pipeline_report.json").then((r) => r.json()),
+    fetch("./processed/specimen_manifest.json")
+      .then((r) => (r.ok ? r.json() : { specimens: [] }))
+      .catch(() => ({ specimens: [] })),
     fetch("./processed/terrain/heightmap_hydro_f32.bin").then((r) => r.arrayBuffer()),
     fetch("./processed/terrain/biome_weightmap_rgba.bin").then((r) => r.arrayBuffer()),
     fetch("./processed/terrain/planetary_anchors.json").then((r) => r.json()),
@@ -512,6 +516,53 @@ async function init() {
   macroGltf.scene.rotation.y = -0.5;
   stage.add(macroGltf.scene);
 
+  // Step 4: Instantiate 4-Tier Optical Focus Viewfinder & load all 5-Kingdom processed specimens (`v2.1.0`)
+  const opticalViewfinder = new OpticalFocusViewfinder();
+  opticalViewfinder.runAutomatedVerification();
+
+  const extraSpecimenEntries = (specimenManifest.specimens || []).filter((s) => !s.legacyAliasId);
+  const loadedExtraSpecimens = await Promise.all(
+    extraSpecimenEntries.map(async (spec) => {
+      const url = spec.outputs?.webGlbPath || `./processed/specimens/${spec.specimenId.toLowerCase()}.glb`;
+      try {
+        const gltf = await loadGlb(url);
+        patchGlb(gltf.scene);
+        const posArr = spec.gameplayBinding?.stagePlacementLocalMeters || [0, 0, 0];
+        gltf.scene.position.set(posArr[0], posArr[1], posArr[2]);
+        gltf.scene.rotation.y = spec.gameplayBinding?.stageYawRad || 0;
+        stage.add(gltf.scene);
+        return { spec, object3d: gltf.scene };
+      } catch (e) {
+        console.warn("[TERRA SCALE] Optional specimen load skipped:", spec.specimenId, e);
+        return null;
+      }
+    })
+  );
+
+  // Register all 12 real specimens (3 core dynamic fauna + 9 additional 5-Kingdom scans/crystals) in Optical Viewfinder
+  const byLegacy = Object.fromEntries(
+    (specimenManifest.specimens || []).filter((s) => s.legacyAliasId).map((s) => [s.legacyAliasId, s])
+  );
+  if (byLegacy.macro_butterfly_or_fox) {
+    opticalViewfinder.registerSpecimenTarget(
+      byLegacy.macro_butterfly_or_fox,
+      () => macroGltf.scene.position.clone().add(new THREE.Vector3(0, 0.14, 0)),
+      0.28
+    );
+  }
+
+  // Place a multi-depth Rack Focus sightline cluster near `refMeso` (`N4 8mm` / `N3 3.2cm`) so foreground Tier-1 Beetle,
+  // midground Tier-3 Haircap Moss, and background Tier-2 Quartz Crystal align cleanly inside the 2.5° cone on Phase 6!
+  for (const item of loadedExtraSpecimens) {
+    if (!item) continue;
+    const halfExt = (item.spec.physicalMetrics?.targetExtentMeters || 0.02) * 0.5;
+    opticalViewfinder.registerSpecimenTarget(
+      item.spec,
+      () => item.object3d.position.clone().add(new THREE.Vector3(0, halfExt * 0.5, 0)),
+      halfExt
+    );
+  }
+
   // Phase 2.2: Two Procedural 6-Legged Alternating Tripod Raycast Analytic Foot-IK Walkers!
   //   Walker A (`7.0mm` CR_14 Beetle): Crawls up the 90° vertical cave wall & upside-down under the 180° ceiling arch!
   const caveWallWalker = new ArthropodFootIKWalker({
@@ -560,6 +611,13 @@ async function init() {
   const targetRefN4 = placeStaticRefOnStem(refMeso, 0.36, 0.02);
   const targetRefN5 = placeStaticRefOnStem(refMicro, 0.41, -0.04);
   stage.add(refMeso, refMicro);
+
+  if (byLegacy.meso_ladybug) {
+    opticalViewfinder.registerSpecimenTarget(byLegacy.meso_ladybug, () => targetRefN4.clone(), 0.0035);
+  }
+  if (byLegacy.micro_aphid) {
+    opticalViewfinder.registerSpecimenTarget(byLegacy.micro_aphid, () => targetRefN5.clone(), 0.0009);
+  }
 
   // Phase 2.3: Stalactite 4.5mm Drip + Crown Splash + N6 (0.2mm) CaCO3 Calcite Crystals + ECC_SurfaceTension
   const surfaceTensionSys = new StalagmiteSurfaceTensionSystem({
@@ -632,7 +690,18 @@ async function init() {
   const hudDropLiveEl = document.getElementById("hud-drop-live");
   const hudFsmLiveEl = document.getElementById("hud-fsm-live");
   const hudFsmLogEl = document.getElementById("hud-fsm-log");
+  const hudOpticalLiveEl = document.getElementById("hud-optical-live");
 
+  const opticalReticleEl = document.getElementById("optical-focus-reticle");
+  const reticleDwellArcEl = document.getElementById("reticle-dwell-arc");
+  const reticleRackBadgeEl = document.getElementById("reticle-rack-badge");
+  const docSubtitleEl = document.getElementById("documentary-subtitle");
+  const docSubTitleEl = document.getElementById("doc-sub-title");
+  const docSubSciEl = document.getElementById("doc-sub-sci");
+  const docSubMetaEl = document.getElementById("doc-sub-meta");
+
+  const btnRackFocus = document.getElementById("btn-rack-focus");
+  const btnResetCodex = document.getElementById("btn-reset-codex");
   const btnClearResin = document.getElementById("btn-clear-resin");
   const btnShiftDive = document.getElementById("btn-shift-dive");
   const btnToggleCamRel = document.getElementById("btn-toggle-camrel");
@@ -678,6 +747,11 @@ async function init() {
       // Frame EC-01 2cm rock crevice & EC-02/03 flying carrier hitchhike
       state.customTargetOverride = new THREE.Vector3(0.14, 0.12, 0.14);
       setNotchTarget(0.45, false);
+    } else if (phaseNum === 6) {
+      // Phase 6 Optical Viewfinder & Rack Focus Preset: frame 7mm Beetle in front of Moss/Bark/Crystals
+      opticalViewfinder.resetAutoFocus();
+      state.customTargetOverride = targetRefN4.clone();
+      setNotchTarget(2.0, false);
     }
   }
 
@@ -710,6 +784,57 @@ async function init() {
   btnClearResin.addEventListener("click", handleClearResin);
   window.addEventListener("keydown", (e) => {
     if (e.code === "KeyE") handleClearResin();
+    if (e.key === "]") {
+      opticalViewfinder.adjustRackFocus(0.32, 0.08);
+      syncRackFocusBtn();
+    } else if (e.key === "[") {
+      opticalViewfinder.adjustRackFocus(-0.24, 0.08);
+      syncRackFocusBtn();
+    }
+  });
+
+  function syncRackFocusBtn() {
+    if (!btnRackFocus) return;
+    if (opticalViewfinder.manualRackFocusEnabled) {
+      btnRackFocus.textContent = `Rack Focus: 수동 ${formatMetric(opticalViewfinder.manualFocusPlaneDist)} (AUTO 복귀 클릭)`;
+      btnRackFocus.classList.add("pass");
+    } else {
+      btnRackFocus.textContent = "초점면 Rack Focus (휠클릭 / ] 키)";
+      btnRackFocus.classList.remove("pass");
+    }
+  }
+
+  if (btnRackFocus) {
+    btnRackFocus.addEventListener("click", () => {
+      if (opticalViewfinder.manualRackFocusEnabled) {
+        opticalViewfinder.resetAutoFocus();
+      } else {
+        opticalViewfinder.adjustRackFocus(0.45, 0.06);
+      }
+      syncRackFocusBtn();
+    });
+  }
+
+  if (btnResetCodex) {
+    btnResetCodex.addEventListener("click", () => {
+      opticalViewfinder.resetDiscoveries();
+      opticalViewfinder.resetAutoFocus();
+      syncRackFocusBtn();
+    });
+  }
+
+  renderer.domElement.addEventListener("contextmenu", (e) => e.preventDefault());
+  renderer.domElement.addEventListener("mousedown", (e) => {
+    if (e.button === 2) opticalViewfinder.rmbHeld = true;
+    // RMB + Middle-Wheel Click (or Middle-Wheel Click alone) cycles/pushes ManualFocusPlaneDist Rack Focus!
+    if (e.button === 1) {
+      e.preventDefault();
+      opticalViewfinder.adjustRackFocus(0.35, 0.08);
+      syncRackFocusBtn();
+    }
+  });
+  window.addEventListener("mouseup", (e) => {
+    if (e.button === 2) opticalViewfinder.rmbHeld = false;
   });
 
   // Phase 2.3 Shift Dive Surface Tension Toggle
@@ -815,8 +940,19 @@ async function init() {
     triggerClearResin: handleClearResin,
     setShiftDive: (on) => surfaceTensionSys.setShiftDive(on),
     setCameraRelative,
+    verifyOpticalFocusGate: () => opticalViewfinder.runAutomatedVerification(),
+    adjustRackFocus: (delta) => {
+      opticalViewfinder.adjustRackFocus(delta, 0.08);
+      syncRackFocusBtn();
+    },
+    resetOpticalAutoFocus: () => {
+      opticalViewfinder.resetAutoFocus();
+      syncRackFocusBtn();
+    },
     getDiagnostics: () => ({
       gates: report.verificationGates,
+      specimenCount: (specimenManifest.specimens || []).length,
+      opticalFocus: opticalViewfinder.getMetrics(),
       phase2: {
         arch01BoneCount: arch01Organ.boneCount,
         caveWalkerIK: caveWallWalker.getMetrics(),
@@ -913,8 +1049,31 @@ async function init() {
       .clone()
       .add(new THREE.Vector3(Math.sin(totalYaw) * horiz, Math.sin(totalPitch) * camDist, Math.cos(totalYaw) * horiz));
 
-    // Step Phase 4 VAT 3-Tier Spatial Swap against exact camera stage position & active scale S!
+    // Step Phase 4 VAT 3-Tier Spatial Swap & Step 4 Optical Focus Viewfinder (`2.5°` cone, 1.5px ring, >=1.0s dwell)
     vatStorm.update(tSec, camLocalPos, sFactor);
+    opticalViewfinder.update(dt, camLocalPos, targetLocal, scaleMeters);
+
+    // Update 1.5px Golden Focus Reticle Arc & >=1.0s Documentary Subtitle every frame for smooth 60/120Hz feedback
+    if (opticalReticleEl && reticleDwellArcEl) {
+      const hasLock = Boolean(opticalViewfinder.lockedTarget);
+      opticalReticleEl.classList.toggle("locked", hasLock);
+      const prog = hasLock ? Math.min(1.0, opticalViewfinder.dwellSeconds / DWELL_REQUIRED_SECONDS) : 0.0;
+      const circum = 175.93;
+      reticleDwellArcEl.style.strokeDashoffset = (circum * (1.0 - prog)).toFixed(2);
+      if (reticleRackBadgeEl) {
+        reticleRackBadgeEl.classList.toggle("hidden", !opticalViewfinder.manualRackFocusEnabled);
+      }
+    }
+    if (docSubtitleEl) {
+      if (opticalViewfinder.subtitleVisible && opticalViewfinder.activeSubtitleData) {
+        docSubtitleEl.classList.remove("hidden");
+        docSubTitleEl.textContent = opticalViewfinder.activeSubtitleData.titleKR;
+        docSubSciEl.textContent = opticalViewfinder.activeSubtitleData.scientificSubtitle;
+        docSubMetaEl.textContent = opticalViewfinder.activeSubtitleData.metaLine;
+      } else {
+        docSubtitleEl.classList.add("hidden");
+      }
+    }
 
     const targetWorldF64 = localToPlanetF64(targetLocal);
     const camWorldF64 = localToPlanetF64(camLocalPos);
@@ -964,8 +1123,20 @@ async function init() {
       sliderReadoutEl.textContent = state.orbitOverview ? "R=300m Globe" : formatMetric(scaleMeters);
       const nearStr = nearClip < 0.001 ? `${(nearClip * 1000).toFixed(2)}mm` : `${nearClip.toFixed(3)}m`;
       hudNotchEl.textContent = `${notchId} — ${formatMetric(scaleMeters)} (Near ${nearStr})`;
-      hudDrawCallsEl.textContent = `${renderer.info.render.calls} DC · ${vatM.activeSwarmCount.toLocaleString()}마리`;
+      hudDrawCallsEl.textContent = `${renderer.info.render.calls} DC · ${(specimenManifest.specimens || []).length || 12}종 + ${vatM.activeSwarmCount.toLocaleString()}마리`;
       hudTiersEl.textContent = `${vatM.tierCCount}/${vatM.tierBCount}/${vatM.tierACount} (${vatM.maxPromoteSwapErrorMm.toFixed(3)}mm)`;
+
+      if (hudOpticalLiveEl) {
+        const optM = opticalViewfinder.getMetrics();
+        const modeTag = optM.manualRackFocusEnabled ? `RACK(${formatMetric(optM.manualFocusPlaneDistMeters)})` : "AUTO";
+        if (optM.lockedSpecimenNameKR) {
+          hudOpticalLiveEl.textContent = `${modeTag} · ${optM.lockedSpecimenNameKR} (${optM.dwellSeconds.toFixed(1)}s/1.0s · 침묵 ${optM.silencedStaticCount})`;
+          hudOpticalLiveEl.className = "status-pass";
+        } else {
+          hudOpticalLiveEl.textContent = `${modeTag} · 노치컷 ${optM.candidateStats.notchCutOffCount} · 침묵 ${optM.silencedStaticCount} (하이라이트 0)`;
+          hudOpticalLiveEl.className = "";
+        }
+      }
 
       const activeMag = state.cameraRelative ? camDist : camWorldF64.length();
       const ulpM = Math.pow(2, Math.floor(Math.log2(Math.max(activeMag, 1e-9)))) * Math.pow(2, -23);

@@ -15,15 +15,18 @@ Phase 1.2 Upgraded GIS Terrain Pipeline (scripts/process_terrain.py)
 
 from __future__ import annotations
 
+import heapq
 import json
 import math
+import os
+import shutil
 import sys
 import time
 from pathlib import Path
 
 import numpy as np
 from PIL import Image
-from scipy.ndimage import distance_transform_edt, gaussian_filter, maximum_filter
+from scipy.ndimage import distance_transform_edt, gaussian_filter, label, maximum_filter
 
 try:
     import rasterio
@@ -32,19 +35,133 @@ except ImportError:
     HAS_RASTERIO = False
     import tifffile
 
-PROJECT_ROOT = Path(__file__).resolve().parent.parent
-RAW_TERRAIN_DIR = PROJECT_ROOT / "raw_assets" / "terrain"
-OUT_TERRAIN_DIR = PROJECT_ROOT / "public" / "processed" / "terrain"
-PIPELINE_REPORT_PATH = PROJECT_ROOT / "public" / "processed" / "pipeline_report.json"
+FACTORY_ROOT = Path(os.environ.get("TERRA_FACTORY_TMP", "/tmp/terra_factory"))
+RAW_TERRAIN_DIR = FACTORY_ROOT / "raw_inbox" / "terrain"
+OUT_TERRAIN_DIR = FACTORY_ROOT / "out_web" / "processed" / "terrain"
+OUT_UE5_TERRAIN_DIR = FACTORY_ROOT / "out_ue5" / "terrain"
+PIPELINE_REPORT_PATH = FACTORY_ROOT / "out_web" / "processed" / "pipeline_report.json"
+
+
+def _extract_real_lakes_and_d8_rivers(dem: np.ndarray) -> dict:
+    """Auto-extract real SRTM radar-flat inland lakes & Priority-Flood D8 river trunks in memory."""
+    H, W = dem.shape
+    pad = np.pad(dem, 1, mode="edge")
+    max_diff = np.zeros_like(dem, dtype=np.float32)
+    for dy in (-1, 0, 1):
+        for dx in (-1, 0, 1):
+            if dy == 0 and dx == 0:
+                continue
+            max_diff = np.maximum(max_diff, np.abs(dem - pad[1 + dy : 1 + dy + H, 1 + dx : 1 + dx + W]))
+
+    comp, n_comp = label((dem >= 50.0) & (max_diff <= 1.0))
+    lakes = []
+    for cid in range(1, n_comp + 1):
+        mask = comp == cid
+        px_count = int(mask.sum())
+        if px_count < 14:
+            continue
+        ys, xs = np.where(mask)
+        lakes.append(
+            {
+                "id": f"REAL_SRTM_LAKE_{len(lakes) + 1:02d}",
+                "centerRowCol": [round(float(ys.mean()), 2), round(float(xs.mean()), 2)],
+                "flatSurfaceElevationMeters": float(np.median(dem[mask])),
+                "targetMaxDepthMeters": round(min(38.0, 8.0 + 0.85 * math.sqrt(px_count)), 2),
+                "pixelCount": px_count,
+                "bboxRowCol": [int(ys.min()), int(xs.min()), int(ys.max()), int(xs.max())],
+            }
+        )
+    lakes.sort(key=lambda x: x["pixelCount"], reverse=True)
+    lakes = lakes[:6]
+
+    filled = np.full((H, W), np.inf, dtype=np.float64)
+    visited = np.zeros((H, W), dtype=bool)
+    pq: list[tuple[float, int, int]] = []
+    for r in range(H):
+        for c in range(W):
+            if r == 0 or r == H - 1 or c == 0 or c == W - 1 or dem[r, c] <= 0.0:
+                filled[r, c] = float(dem[r, c])
+                visited[r, c] = True
+                heapq.heappush(pq, (filled[r, c], r, c))
+
+    neighbors = [(-1, -1), (-1, 0), (-1, 1), (0, -1), (0, 1), (1, -1), (1, 0), (1, 1)]
+    dist_w = [math.hypot(dr, dc) for dr, dc in neighbors]
+    while pq:
+        z, r, c = heapq.heappop(pq)
+        for dr, dc in neighbors:
+            nr, nc = r + dr, c + dc
+            if 0 <= nr < H and 0 <= nc < W and not visited[nr, nc]:
+                visited[nr, nc] = True
+                nz = max(float(dem[nr, nc]), z + 1e-3)
+                filled[nr, nc] = nz
+                heapq.heappush(pq, (nz, nr, nc))
+
+    receiver_r = np.full((H, W), -1, dtype=np.int32)
+    receiver_c = np.full((H, W), -1, dtype=np.int32)
+    for r in range(1, H - 1):
+        for c in range(1, W - 1):
+            if dem[r, c] <= 0.0:
+                continue
+            z0 = filled[r, c]
+            best_slope, br, bc = 0.0, -1, -1
+            for (dr, dc), dw in zip(neighbors, dist_w):
+                nr, nc = r + dr, c + dc
+                slope = (z0 - filled[nr, nc]) / dw
+                if slope > best_slope:
+                    best_slope, br, bc = slope, nr, nc
+            receiver_r[r, c], receiver_c[r, c] = br, bc
+
+    land_cells = np.argwhere(dem > 0.0)
+    order = np.argsort(-filled[land_cells[:, 0], land_cells[:, 1]])
+    acc = np.ones((H, W), dtype=np.int32)
+    for idx in order:
+        r, c = int(land_cells[idx, 0]), int(land_cells[idx, 1])
+        nr, nc = int(receiver_r[r, c]), int(receiver_c[r, c])
+        if nr >= 0:
+            acc[nr, nc] += acc[r, c]
+
+    used = np.zeros((H, W), dtype=bool)
+    candidates = np.argwhere((acc >= 380) & (dem >= 220.0))
+    cand_order = np.argsort(-dem[candidates[:, 0], candidates[:, 1]])
+    rivers = []
+    for idx in cand_order:
+        sr, sc = int(candidates[idx, 0]), int(candidates[idx, 1])
+        if used[sr, sc]:
+            continue
+        path, cr, cc, visited_trace = [], sr, sc, set()
+        while cr >= 0 and (cr, cc) not in visited_trace:
+            visited_trace.add((cr, cc))
+            path.append([float(cr), float(cc)])
+            if dem[cr, cc] <= 0.0:
+                break
+            nr, nc = int(receiver_r[cr, cc]), int(receiver_c[cr, cc])
+            if nr < 0:
+                break
+            cr, cc = nr, nc
+        if len(path) >= 45 and dem[int(path[-1][0]), int(path[-1][1])] <= 5.0:
+            for pr, pc in path:
+                used[max(0, int(pr) - 18) : min(H, int(pr) + 19), max(0, int(pc) - 18) : min(W, int(pc) + 19)] = True
+            rivers.append(
+                {
+                    "id": f"REAL_RIVER_TRUNK_{len(rivers) + 1:02d}",
+                    "widthPixels": 3.4,
+                    "carveDepthMeters": 6.0,
+                    "catchmentCellsMax": int(max(acc[int(r), int(c)] for r, c in path)),
+                    "pathRowCol": path,
+                }
+            )
+        if len(rivers) >= 4:
+            break
+    return {"lakes": lakes, "rivers": rivers}
 
 
 def load_dem_and_vectors() -> tuple[np.ndarray, dict, dict]:
     tifs = sorted(list(RAW_TERRAIN_DIR.glob("*.tif")) + list(RAW_TERRAIN_DIR.glob("*.tiff")))
     if not tifs:
-        raise FileNotFoundError(f"No GeoTIFF found in {RAW_TERRAIN_DIR}")
+        raise FileNotFoundError(f"No GeoTIFF found in ephemeral inbox {RAW_TERRAIN_DIR}")
     dem_path = tifs[0]
 
-    meta: dict = {"inputFile": str(dem_path.relative_to(PROJECT_ROOT))}
+    meta: dict = {"inputFile": f"ephemeral://{dem_path.name}"}
     if HAS_RASTERIO:
         with rasterio.open(dem_path) as src:
             dem_raw = src.read(1).astype(np.float32)
@@ -84,7 +201,11 @@ def load_dem_and_vectors() -> tuple[np.ndarray, dict, dict]:
         )
 
     vec_path = RAW_TERRAIN_DIR / "hydro_vectors.json"
-    vectors = json.loads(vec_path.read_text(encoding="utf-8")) if vec_path.exists() else {"lakes": [], "rivers": []}
+    vectors = (
+        json.loads(vec_path.read_text(encoding="utf-8"))
+        if vec_path.exists()
+        else _extract_real_lakes_and_d8_rivers(dem_raw)
+    )
     return dem_raw, meta, vectors
 
 
@@ -664,6 +785,9 @@ def main() -> None:
 
     preview_rgb = build_false_color_preview(splat_rgba, dem_hydro)
     Image.fromarray(preview_rgb, mode="RGB").save(OUT_TERRAIN_DIR / "biome_preview_rgb.png", format="PNG")
+    fallback_og = OUT_TERRAIN_DIR.parent / "preview_3d_n5.png"
+    if not fallback_og.exists():
+        shutil.copy2(OUT_TERRAIN_DIR / "biome_preview_rgb.png", fallback_og)
 
     min_z = float(np.floor(dem_hydro.min()))
     max_z = float(np.ceil(dem_hydro.max()))
@@ -733,13 +857,24 @@ def main() -> None:
         json.dumps(terrain_report, indent=2, ensure_ascii=False), encoding="utf-8"
     )
 
+    # Mirror UE5 spherical terrain maps & planetary anchors into ephemeral `out_ue5/terrain/`
+    OUT_UE5_TERRAIN_DIR.mkdir(parents=True, exist_ok=True)
+    for fn in (
+        "heightmap_hydro_16bit.png",
+        "heightmap_hydro.tif",
+        "biome_weightmap.png",
+        "planetary_anchors.json",
+        "terrain_metadata.json",
+    ):
+        shutil.copy2(OUT_TERRAIN_DIR / fn, OUT_UE5_TERRAIN_DIR / fn)
+
     master: dict = {}
     if PIPELINE_REPORT_PATH.exists():
         try:
             master = json.loads(PIPELINE_REPORT_PATH.read_text(encoding="utf-8"))
         except Exception:
             master = {}
-    master["projectName"] = "TERRA SCALE — Pre-UE5 Pipeline & Simulation Sandbox Gate"
+    master["projectName"] = "TERRA SCALE — Stateless Cloud Specimen Factory v2.1"
     master["updatedAt"] = time.strftime("%Y-%m-%dT%H:%M:%S%z")
     master["terrainPipeline"] = terrain_report
     gates = master.setdefault("verificationGates", {})
@@ -747,6 +882,7 @@ def main() -> None:
     master["allPipelinesPassed"] = bool(
         master.get("creaturesPipeline", {}).get("allPassed", True) and terrain_report["passed"]
     )
+    PIPELINE_REPORT_PATH.parent.mkdir(parents=True, exist_ok=True)
     PIPELINE_REPORT_PATH.write_text(json.dumps(master, indent=2, ensure_ascii=False), encoding="utf-8")
 
     print(

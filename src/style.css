@@ -235,6 +235,10 @@ canvas {
   margin-bottom: 8px;
 }
 
+.phase-tabs.six-cols {
+  grid-template-columns: repeat(6, 1fr);
+}
+
 .phase-btn {
   padding: 5px 3px;
   font-size: 10px;
@@ -591,4 +595,110 @@ body.static-fallback-mode .report-drawer {
 
 .report-list li {
   margin-bottom: 5px;
+}
+
+/* Step 4: Single Central Golden Optical Focus Reticle (1.5px stroke, 0 global highlights) */
+.optical-reticle {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  width: 64px;
+  height: 64px;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  z-index: 16;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.18s ease, opacity 0.18s ease;
+}
+
+.optical-reticle svg {
+  overflow: visible;
+  transform: rotate(-90deg);
+}
+
+.reticle-base-ring {
+  fill: none;
+  stroke: rgba(246, 196, 83, 0.45);
+  stroke-width: 1.5px;
+  transition: stroke 0.18s ease;
+}
+
+.optical-reticle.locked .reticle-base-ring {
+  stroke: rgba(246, 196, 83, 0.85);
+}
+
+.reticle-dwell-arc {
+  fill: none;
+  stroke: #ffd978;
+  stroke-width: 1.5px;
+  stroke-linecap: round;
+  stroke-dasharray: 175.93;
+  stroke-dashoffset: 175.93;
+  filter: drop-shadow(0 0 4px rgba(246, 196, 83, 0.55));
+}
+
+.reticle-rack-badge {
+  position: absolute;
+  bottom: -16px;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: #ffd978;
+  background: rgba(12, 16, 22, 0.78);
+  border: 1px solid rgba(246, 196, 83, 0.5);
+  border-radius: 4px;
+  padding: 1px 5px;
+}
+
+.hidden {
+  display: none !important;
+}
+
+/* Step 4: National Geographic Documentary Subtitle (Dwell >= 1.0s only) */
+.doc-subtitle {
+  position: fixed;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  pointer-events: none;
+  z-index: 18;
+  text-align: center;
+  background: linear-gradient(180deg, rgba(10, 14, 20, 0.78), rgba(8, 12, 18, 0.92));
+  border-top: 1.5px solid rgba(246, 196, 83, 0.72);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 8px;
+  padding: 8px 20px 9px;
+  box-shadow: 0 8px 26px rgba(0, 0, 0, 0.48);
+  max-width: min(540px, calc(100vw - 40px));
+}
+
+.doc-sub-main {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 9px;
+  flex-wrap: wrap;
+  margin-bottom: 2px;
+}
+
+.doc-sub-main strong {
+  font-size: 14.5px;
+  font-weight: 800;
+  color: #fff9ea;
+  letter-spacing: 0.01em;
+}
+
+.doc-sub-main em {
+  font-family: Georgia, "Times New Roman", serif;
+  font-style: italic;
+  font-size: 13px;
+  color: #ffd978;
+}
+
+.doc-sub-meta {
+  font-size: 10.5px;
+  color: #b7c8dc;
+  letter-spacing: 0.03em;
 }

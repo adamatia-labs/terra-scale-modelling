@@ -1,61 +1,68 @@
-# 🌍 《TERRA SCALE》 — Pre-UE5 Pipeline & Simulation Sandbox Final Verification Gate
+# 🌍 《TERRA SCALE》 — Zero-Local Stateless Cloud Specimen Factory v2.1
 
-본 저장소는 1인칭 다중 스케일(`1.7m ~ 0.2mm`) 구형 행성 생태 탐험 샌드박스 **《TERRA SCALE》**의 언리얼 엔진 5(UE5) 본 개발 이관 직전 수행한 **사전 검수 게이트(Pre-UE5 Pipeline & Simulation Sandbox, Phase 1 ~ 5)** 프로젝트입니다.
+본 저장소는 1인칭 다중 스케일(`1.7m ~ 0.2mm`) 구형 행성 생태 탐험 샌드박스 **《TERRA SCALE》**의 에셋·지형·시뮬레이션 파이프라인을 로컬 디스크나 Git 브랜치에 대용량 바이너리를 남기지 않는 **무상태 클라우드 만물 표본 팩토리(Zero-Local Stateless Cloud Specimen Factory v2.1)** 아키텍처로 구현한 프로젝트입니다.
 
-- **라이브 데모 1 — GitHub Pages (외부 AI·크롤러 제한 없는 권장 링크):** [https://adamatia-labs.github.io/terra-scale-modelling/](https://adamatia-labs.github.io/terra-scale-modelling/)
-- **라이브 데모 2 — GCP Spark Free Tier:** [https://terra-scale-modelling.web.app](https://terra-scale-modelling.web.app)
-- **AI·크롤러 전용 요약 텍스트 (`llms.txt`):** [https://adamatia-labs.github.io/terra-scale-modelling/llms.txt](https://adamatia-labs.github.io/terra-scale-modelling/llms.txt)
-- **UE5 직결 매니페스트 (`DA_CreatureSpec`):** [`public/processed/ue5_ready/ue5_creature_manifest.json`](public/processed/ue5_ready/ue5_creature_manifest.json)
-- **기획·기술 기준 문서:** [`docs/08_asset_data_pipeline_spec.md`](docs/08_asset_data_pipeline_spec.md), [`docs/02_technical_tdd.md`](docs/02_technical_tdd.md)
-- **상업 라이선스 감사 및 데이터 출처:** [`CREDITS.md`](CREDITS.md) (`100% CC0-1.0 / Public Domain`)
-
----
-
-## Pre-UE5 8대 정량 게이트 검증 결과 (`8/8 ALL PASS`)
-
-| 게이트 키 | Phase | 합격 기준 (Acceptance Criteria) | 실측 결과 | 판정 |
-| --- | --- | --- | --- | --- |
-| `socketSymmetryPass` | Phase 1.1 | 코어 75% 반사 대칭 정렬(장축=전방축 일치) & `ARCH_02` 좌우 다리 소켓 `Z` 편차 ≤ 체고 `2.0%` | 박물관 표본 핀 자동 제거 · 3종 장축=`+Y` 일치 · 소켓 편차 `0.000%` / `0.927%` | **PASS** |
-| `cubeSphereSeamPass` | Phase 1.2 | 해양성 수분 공급 보정 & 6면 `Cube-Sphere` 12개 청크 경계 고도차=`0m`, 법선 오차 `< 0.5°` | 해안 급경사 산림 우세도 `99.6%` · 780쌍 경계 `dH = 0.0 m`, `dAngle = 0.000001°` | **PASS** |
-| `ue5ExportReady` | Phase 1.3 | `--target threejs \| ue5 \| both` 듀얼 익스포트 (`+X` Forward, `+Z` Up, cm 매니페스트) | `SK_CR_08/14/02_*.glb` 3종 + `DA_CreatureSpec` JSON 동시 생성 | **PASS** |
-| `footIkSlipPass` | Phase 2.1~2.2 | 키프레임 0개 무골격 파동(`ARCH_01`) + 6족 삼각 보행 곡면(`1.5cm` 줄기·`90°` 벽·`180°` 천장) Analytic 2관절 Raycast Foot-IK (`Slip < 0.01`) | `0 Bone / 0ms CPU` 파동 셰이더 · `0°~180°` 접착 `footSlipRatio = 0.000000` | **PASS** |
-| `surfaceTensionPass` | Phase 2.3 | `4.5mm` 석순 낙수 + `N6(0.2mm)` 방해석(`CaCO3`) 결정 격자 + 탄성 반발(`e=0.65`) vs `Shift` 가속 관통 | 탄성 반발 `e = 0.6500` (`We=0.45`) / `Shift` 다이빙 관통(`We=130.02`, `IOR=1.333`) | **PASS** |
-| `fsmSymbiosisPass` | Phase 3 | `INT_01` 진딧물 5(`0.4mm` 감로) + 방어 개미 2(`≤4cm` 요격) + 포식자 1 + `[E]` 수지 개통 안정화 | 차단 중 포식자 접근 → `[E]` 개통 즉시 `≤4.0cm` 돌진 요격·격퇴 및 감로 수확 안정화 | **PASS** |
-| `vatSwarm60FpsPass` | Phase 4 | `≤600 tris` 60프레임 `Nearest` VAT + 최대 `25,000`마리 1 DC + `Tier C ↔ B ↔ A` 무팝업 스왑 | `62 tris` 나비 VAT · `25,000`마리 `120 Avg / 106 1% Low FPS` · 스왑 오차 `0.000000 mm` | **PASS** |
-| `edgeCaseCollisionPass` | Phase 5 | `EC-01`(`2cm` 틈 확대 지형 관통=`0`) & `EC-02/03`(`15km/h` 거시 생물 로컬 탑승·`S>0.05` 분리) | `penetrationDepth = 0.0 m` · 로컬 표면 보행 슬립 `0.0 mm` · `S = 0.05101` 자동 분리 | **PASS** |
+- **라이브 웹 샌드박스 (GitHub Pages Artifact 직배포):** [https://adamatia-labs.github.io/terra-scale-modelling/](https://adamatia-labs.github.io/terra-scale-modelling/)
+- **라이브 미러 (GCP Spark Free Tier):** [https://terra-scale-modelling.web.app](https://terra-scale-modelling.web.app)
+- **UE5 반입용 롤링 릴리스 번들 (`latest-specimens`):** [https://github.com/adamatia-labs/terra-scale-modelling/releases/tag/latest-specimens](https://github.com/adamatia-labs/terra-scale-modelling/releases/tag/latest-specimens)
+- **AI·크롤러 전용 요약 (`llms.txt`):** [https://adamatia-labs.github.io/terra-scale-modelling/llms.txt](https://adamatia-labs.github.io/terra-scale-modelling/llms.txt)
+- **실측 학술·스캔 데이터 출처 및 라이선스 원장:** [`CREDITS.md`](CREDITS.md), [`config/harvest_ledger.json`](config/harvest_ledger.json)
 
 ---
 
-## 로컬 실행 방법
+## 핵심 아키텍처 원칙 (Zero-Local & No-Sculpting & Universal Codex v2.1)
 
-### 1) 웹 시뮬레이션 샌드박스 바로 실행 (전처리 산출물 `public/processed/` 포함)
-```bash
-npm install
-npm run dev
-```
+1. **Git 대용량 바이너리 커밋 제로 (`< 2 MiB` & `0` Binary Guardrail):**
+   - 모든 원천 수집(`raw_inbox`)과 중간 전처리 산출물(`work`, `out_web`, `out_ue5`)은 실행 컨테이너 임시 경로(`/tmp/terra_factory/`)에서만 스트리밍 처리되고 종료 시 휘발됩니다.
+   - Git에는 소스 코드, 선언형 수집 쿼리([`config/harvest_queries.yaml`](config/harvest_queries.yaml)), 경량 SHA-256 수집 원장([`config/harvest_ledger.json`](config/harvest_ledger.json)), [`CREDITS.md`](CREDITS.md)만 커밋됩니다.
+   - 웹 검수 뷰어 에셋은 **GitHub Pages Artifact**, 언리얼 엔진 5 반입용 에셋(`ue5_ready_bundle.zip`, `specimen_manifest.json`)은 **GitHub Releases(`latest-specimens`)**로 분리 배포됩니다.
+2. **임의 조형 배제 (100% Real Scanned / Measured Open Data + Cloud Inbox):**
+   - **Poly Haven REST API:** 자연 암석(`boulder_01`), 풍화 수피(`bark_debris_01`), 양치식물(`fern_02`), 솔이끼(`moss_01`) 포토그래메트리 + PBR + `16-bit _H` 변위 맵.
+   - **Smithsonian Open Access 3D & Zenodo 학술 API:** 왕게과(`Lithodidae`), 금속 하늘소(`Psalidognathus superbus`), 미시 비단벌레(`Julodis`), 따개비·복족류 군체(`Balanus`), 해양 미시 유공충·석회질 각(`Micro-CT .stl`) 실스캔.
+   - **COD 결정학 오픈 DB (`.cif`):** X선 회절 실측 단위포 상수(`a, b, c, alpha, beta, gamma`) 및 Miller/Wulff 반공간 교차로 복원한 방해석(`CaCO3`), 석영(`SiO2`), 감람석(`Mg2SiO4`) 미시 단결정.
+   - **클라우드 워치 인박스 ([`scripts/cloud_inbox_connector.py`](scripts/cloud_inbox_connector.py)):** Google Drive 서비스 계정 또는 S3/Cloudflare R2 버킷 원격 스트리밍 인제스트 지원.
 
-### 2) 오프라인 전처리 파이프라인 & 8대 정량 게이트 감사 전체 재실행 (Python 3.11+ & Blender 4.x/5.x)
+---
+
+## 11대 정량 검증 게이트 (`11/11 ALL PASS`)
+
+| 게이트 키 | 검증 내용 | 판정 |
+| --- | --- | --- |
+| `sourceHarvesterPass` | 멀티 REST API `/tmp` 스트리밍 수집, `NC`/`ND` 및 불량 스캔 즉시 폐기, `CREDITS.md` 갱신, Git 바이너리 `0건` | **PASS** |
+| `universalSpecimenBindingPass` | `specimen_manifest.json (v2.1.0)` 전수 바인딩, GBIF·Wikidata·COD 학명·화학식·기지 해금 재질 및 광학 노치 역산 | **PASS** |
+| `opticalFocusFilterPass` | 전체 하이라이트 금지(`0개`), `1.5px` 금빛 단일 초점 링, 스케일 노치 컷오프, `2.5°` 4단 우선순위, Rack Focus(`ManualFocusPlaneDist`), `≥1.0s` 정지 응시 다큐 자막, 기기록 정적 식생·암석 완전 침묵 | **PASS** |
+| `socketSymmetryPass` | 박물관 표본 핀 제거, 코어 75% 반사 대칭 정렬, `--mask-folded-legs` 접힌 복부 다리 분리·클린 캡핑, 좌우 소켓 편차 `≤ 2.0%` | **PASS** |
+| `cubeSphereSeamPass` | 해양성 수분 공급 보정(해안 산림 `99.6%`) 및 6면 `Cube-Sphere` 12개 경계 `dH = 0.0m`, `dAngle < 0.5°` | **PASS** |
+| `footIkSlipPass` | 키프레임 0개 `ARCH_01` 무골격 파동 셰이더 + `ARCH_02` 6족 삼각 보행 곡면(`0°~180°` 천장) Raycast 2관절 Foot-IK (`Slip = 0.0`) | **PASS** |
+| `surfaceTensionPass` | `4.5mm` 석순 낙수 + `N6(0.2mm)` 방해석 격자 + 탄성 반발(`e = 0.65`) vs `Shift` 다이빙 굴절 진입(`IOR = 1.333`) | **PASS** |
+| `fsmSymbiosisPass` | `INT_01` 진딧물 5(`0.4mm` 감로) + 방어 개미 2(`≤4cm` 요격) + 포식자 1 + `[E]` 수지 장애물 개통 안정화 | **PASS** |
+| `vatSwarm60FpsPass` | `62 tris` 60프레임 `Nearest` VAT + `25,000`마리 단일 드로우콜 + `Tier C ↔ B ↔ A` 무팝업 스왑(`0.000mm`) | **PASS** |
+| `edgeCaseCollisionPass` | `EC-01`(`2cm` 틈 확대 지형 관통 `0.0m`) & `EC-02/03`(`15km/h` 거시 생물 로컬 탑승·`S > 0.05` 자동 분리) | **PASS** |
+| `ue5ExportReady` | UE5 `+X/+Z` 미터 `.glb`(Interchange `×100` 대응) + 직접 센티미터 `socketsCm`(`×100` 중복 방지) + `ue5_ready_bundle.zip` + 원격 풀 검증 | **PASS** |
+
+---
+
+## 실행 방법
+
+### 1) 무상태 파이프라인 로컬 드라이런 (`/tmp/terra_factory` 스트리밍 빌드)
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
-pip install numpy scipy trimesh pillow rasterio tifffile
+pip install -r requirements.txt
 
-python scripts/fetch_real_open_datasets.py         # Smithsonian CC0 3D + SRTM/ETOPO1 GeoTIFF 다운로드
-python scripts/prepare_real_terrain.py             # 실측 호수·D8 하천망 추출
-python scripts/process_creatures.py --target both  # 반사 대칭·미러 소켓 보정 및 Three.js + UE5(+X/+Z) 동시 생성
-python scripts/process_terrain.py                  # 해양성 수분 보정, Cube-Sphere 이음매 감사, 12바이옴·수직 앵커 추출
-python scripts/bake_swarm_vat.py                   # 62-tri 60프레임 Nearest VAT 위치 오프셋 텍스처 베이킹
-python scripts/check_license.py                    # 상업 라이선스 자동 검수 및 CREDITS.md 갱신
-python scripts/run_pre_ue5_gate_audit.py           # Phase 1~5 8대 정량 게이트 통합 감사 (pipeline_report.json & llms.txt)
+python scripts/harvest_sources.py                    # Step 1: 외부 API -> /tmp/terra_factory/raw_inbox 스트리밍
+python scripts/bind_specimen_metadata.py             # Step 2: GBIF/Wikidata/COD 학명·화학식·노치 바인딩 (v2.1.0)
+python scripts/process_terrain.py                    # Step 3a: 구면 GIS 수계·해양성 수분 보정
+python scripts/bake_swarm_vat.py                     # Step 3b: 62-tri 60프레임 Nearest VAT 베이킹
+python scripts/process_specimens.py --mask-folded-legs  # Step 3c: Blender 5대 계 전처리 & COD .cif 결정 생성
+python scripts/run_pre_ue5_gate_audit.py             # Step 4: 11/11 정량 게이트 통합 감사
+
+npm install
+npm run dev    # Vite가 /tmp/terra_factory/out_web 을 무상태 브리지로 직접 서빙
 ```
 
----
-
-## 배포 (GitHub Pages & GCP Spark Free Tier)
-
-- **GitHub Pages (`.github/workflows/build-verify.yml`):** `main` 브랜치 푸시 시 8대 정량 게이트 및 정적 SSG HTML 무결성을 CI에서 자동 검증한 뒤 배포합니다.
-- **GCP Firebase Hosting (Spark No-Cost Plan, 과금 카드 불필요 · 하드 캡 \$0):**
-  ```bash
-  npm run build
-  firebase deploy --only hosting --project terra-scale-modelling
-  ```
+### 2) UE5 개발 머신에서 레포 클론 없이 최신 에셋 증분 풀 (`tools/ue5_remote_pull.py`)
+`tools/ue5_remote_pull.py` 파일 하나만 언리얼 프로젝트에 두고 실행하면 GitHub Releases(`latest-specimens`)의 `specimen_manifest.json` SHA-256 해시를 비교해 변경된 에셋만 임시 버퍼로 내려받아 `/Game/TerraScale/Specimens/`에 자동 Interchange 임포트 후 임시 파일을 즉시 삭제합니다:
+```bash
+UnrealEditor-Cmd.exe "<Project.uproject>" -ExecutePythonScript="tools/ue5_remote_pull.py"
+```

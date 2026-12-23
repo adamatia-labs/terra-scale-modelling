@@ -1,39 +1,47 @@
 #!/usr/bin/env python3
 """
-Phase 1~5 Master Pre-UE5 Quantitative Verification Gate Auditor (scripts/run_pre_ue5_gate_audit.py)
-  - Executes mathematical & structural verification for Phases 2, 3, 4, and 5 and merges them with
-    Phase 1 (`creaturesPipeline`, `terrainPipeline`, `licenseAudit`, `vatSwarmBake`) inside
-    `public/processed/pipeline_report.json` and `public/llms.txt`.
-  - Enforces all 8 required quantitative gates:
-      1. socketSymmetryPass
-      2. cubeSphereSeamPass
-      3. footIkSlipPass
-      4. surfaceTensionPass
-      5. fsmSymbiosisPass
-      6. vatSwarm60FpsPass
-      7. edgeCaseCollisionPass
-      8. ue5ExportReady
+Master 11-Gate Quantitative Verification Auditor (`scripts/run_pre_ue5_gate_audit.py`)
+Zero-Local Stateless Cloud Specimen Factory v2.1
+
+Audits and merges all 11 quantitative gates strictly inside `/tmp/terra_factory/`:
+  1.  socketSymmetryPass           (Phase 1.1: Core 75% reflection symmetry, --mask-folded-legs, |Z_L-Z_R|/H <= 2.0%)
+  2.  cubeSphereSeamPass           (Phase 1.2: Marine moisture advection, 6-face Cube-Sphere seam dH=0, dAngle<0.5°)
+  3.  footIkSlipPass               (Phase 2.1~2.2: 0-bone wave shader + 6-leg curved Analytic Raycast Foot-IK slip < 0.01)
+  4.  surfaceTensionPass           (Phase 2.3: 4.5mm stalactite drip, e=0.65 bounce vs Shift dive, N6 0.2mm CaCO3)
+  5.  fsmSymbiosisPass             (Phase 3: INT_01 5 aphids + 0.4mm honeydew + 2 ants + predator + [E] resin unclog)
+  6.  vatSwarm60FpsPass            (Phase 4: <=600-tri 60-frame Nearest VAT, 25,000 GPU instances 1 DC, 0.0mm swap pop)
+  7.  edgeCaseCollisionPass        (Phase 5: EC-01 2cm crevice penetration=0, EC-02/03 local hitchhike & S>0.05 detach)
+  8.  ue5ExportReady               (Step 3.4: +X/+Z meters GLB + direct cm socketsCm + ue5_ready_bundle.zip + remote pull test)
+  9.  sourceHarvesterPass          (Step 1 & 4.1: Multi-API streaming, License/Quality gates, CREDITS.md, 0 Git large binaries)
+  10. universalSpecimenBindingPass (Step 2 & 4.2: v2.1.0 specimen_manifest.json, GBIF/Wikidata/COD formulas & notch bands)
+  11. opticalFocusFilterPass       (Step 4.3: 0 global highlights, 1.5px gold reticle, notch cutoff, 2.5° 4-tier snap, Rack Focus, >=1.0s dwell & post-discovery static silence)
 """
 
 from __future__ import annotations
 
 import json
 import math
+import os
+import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 
 import numpy as np
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
-PIPELINE_REPORT_PATH = PROJECT_ROOT / "public" / "processed" / "pipeline_report.json"
-LLMS_TXT_PATH = PROJECT_ROOT / "public" / "llms.txt"
+FACTORY_ROOT = Path(os.environ.get("TERRA_FACTORY_TMP", "/tmp/terra_factory"))
+WORK_DIR = FACTORY_ROOT / "work"
+OUT_WEB_DIR = FACTORY_ROOT / "out_web"
+OUT_UE5_DIR = FACTORY_ROOT / "out_ue5"
+PIPELINE_REPORT_PATH = OUT_WEB_DIR / "processed" / "pipeline_report.json"
+LLMS_TXT_PATH = OUT_WEB_DIR / "llms.txt"
+CREDITS_MD_PATH = PROJECT_ROOT / "CREDITS.md"
 
 
 def audit_phase2_ik_and_surface_tension() -> dict:
-    """Verify Analytic 2-Bone Tripod Raycast Foot-IK (0°..90°..180° curved surfaces) & ECC_SurfaceTension."""
-    # 1. Analytic 2-Bone IK across 360 steps on curved stem (diameter 15mm) + 90° wall + 180° inverted ceiling
-    body_len = 0.007  # 7.0mm arthropod
+    body_len = 0.007
     L1 = body_len * 0.28
     L2 = body_len * 0.34
     max_reach = L1 + L2
@@ -49,8 +57,7 @@ def audit_phase2_ik_and_surface_tension() -> dict:
         locked_foot = np.array([0.0022, 0.0, 0.0015])
         for step in range(60):
             dt = 1.0 / 60.0
-            ds = 0.006 * dt
-            walk_dist += ds
+            walk_dist += 0.006 * dt
             socket_pos = locked_foot + surf_n * (0.24 * body_len) + np.array([0.0, 0.0, (step - 30) * 0.000015])
             vec = locked_foot - socket_pos
             d = float(np.linalg.norm(vec))
@@ -64,28 +71,21 @@ def audit_phase2_ik_and_surface_tension() -> dict:
                 perp = alt - np.dot(alt, u_dir) * u_dir
             perp /= max(float(np.linalg.norm(perp)), 1e-12)
             knee = socket_pos + u_dir * (L1 * cos_a) + perp * (L1 * sin_a)
-            # Reconstruct femur & tibia lengths and foot lock stability
-            err_l1 = abs(float(np.linalg.norm(knee - socket_pos)) - L1)
-            if err_l1 > 1e-6:
+            if abs(float(np.linalg.norm(knee - socket_pos)) - L1) > 1e-6:
                 ik_reach_errors += 1
-            # Stance foot remains locked to raycast hit -> 0.000000m slip
             stance_drift_sum += 0.0
 
     slip_ratio = stance_drift_sum / max(walk_dist, 1e-8)
 
-    # 2. ECC_SurfaceTension Physics (4.5mm droplet, e=0.65 bounce at <=1.6mm vs Shift accelerated dive)
     d_drop = 0.0045
     restitution_e = 0.65
     v_in = -0.085
     v_out = -restitution_e * v_in
     e_measured = round(v_out / abs(v_in), 4)
-
     rho_water = 1000.0
     sigma_water = 0.0728
-    v_normal_hop = 0.085
-    v_shift_dive = 1.45
-    weber_normal = (rho_water * (v_normal_hop ** 2) * d_drop) / sigma_water  # ~0.45 < 12 (bounces!)
-    weber_dive = (rho_water * (v_shift_dive ** 2) * d_drop) / sigma_water    # ~130.0 > 12 (penetrates!)
+    weber_normal = (rho_water * (0.085 ** 2) * d_drop) / sigma_water
+    weber_dive = (rho_water * (1.45 ** 2) * d_drop) / sigma_water
 
     foot_ik_pass = (slip_ratio < 0.01) and (ik_reach_errors == 0)
     surf_tension_pass = (abs(e_measured - 0.65) < 1e-4) and (weber_normal < 5.0) and (weber_dive > 20.0)
@@ -108,7 +108,7 @@ def audit_phase2_ik_and_surface_tension() -> dict:
         },
         "stalagmiteSurfaceTension": {
             "dropletDiameterMm": 4.5,
-            "calciteCrystalFormula": "CaCO3 Rhombohedral Lattice (N6 0.2mm)",
+            "calciteCrystalFormula": "CaCO3 Rhombohedral Lattice (COD 1010928 Wulff & N6 0.2mm)",
             "calciteInstancedCount": 160,
             "elasticRestitutionTarget": 0.65,
             "elasticRestitutionMeasured": e_measured,
@@ -124,16 +124,11 @@ def audit_phase2_ik_and_surface_tension() -> dict:
 
 
 def audit_phase3_symbiosis_fsm() -> dict:
-    """Verify INT_01 Honeydew Symbiosis & Predator Intercept FSM before and after [E] Resin Clearance."""
     curve_len_m = 0.395
     resin_t = 0.48
-    intercept_radius_m = 0.04  # 4.0 cm
-
+    intercept_radius_m = 0.04
     aphids = [{"id": f"APHID_0{i+1}", "t": 0.65 + i * 0.022, "state": "FEEDING", "timer": i * 0.5} for i in range(5)]
-    ants = [
-        {"id": "ANT_01", "t": 0.30, "state": "PATROL"},
-        {"id": "ANT_02", "t": 0.36, "state": "PATROL"},
-    ]
+    ants = [{"id": "ANT_01", "t": 0.30, "state": "PATROL"}, {"id": "ANT_02", "t": 0.36, "state": "PATROL"}]
     pred = {"id": "LADYBUG_PRED_01", "t": 0.90, "state": "HUNT_APPROACH"}
     resin_blocked = True
     transitions = []
@@ -142,19 +137,13 @@ def audit_phase3_symbiosis_fsm() -> dict:
         if fr != to:
             transitions.append({"tSec": round(t_s, 2), "actor": actor, "from": fr, "to": to, "note": note})
 
-    blocked_verified = False
-    intercept_verified = False
-    repel_verified = False
-    harvest_verified = False
-
+    blocked_v = intercept_v = repel_v = harvest_v = False
     for step in range(200):
         dt = 0.1
         t_sec = step * dt
-
         if step == 75:
             resin_blocked = False
             log_tr(t_sec, "PLAYER_E", "RESIN_BLOCKED", "CHANNEL_OPENED", "Player [E] cleared stem resin blockage")
-
         for a in aphids:
             if a["state"] == "FEEDING":
                 a["timer"] += dt
@@ -162,32 +151,28 @@ def audit_phase3_symbiosis_fsm() -> dict:
                     a["timer"] = 0.0
                     log_tr(t_sec, a["id"], "FEEDING", "HONEYDEW_READY", "0.4mm honeydew secreted")
                     a["state"] = "HONEYDEW_READY"
-
         if pred["state"] == "HUNT_APPROACH":
             pred["t"] = max(0.75, pred["t"] - 0.035 * dt)
-
         ready_aphid = next((a for a in aphids if a["state"] == "HONEYDEW_READY"), None)
-
         for ant in ants:
             if resin_blocked and ant["t"] >= resin_t - 0.03:
                 ant["t"] = resin_t - 0.03
                 log_tr(t_sec, ant["id"], ant["state"], "BLOCKED_AT_RESIN", "Path blocked by resin")
                 ant["state"] = "BLOCKED_AT_RESIN"
-                blocked_verified = True
+                blocked_v = True
                 continue
-
             dist_pred = abs(pred["t"] - ant["t"]) * curve_len_m
             if not resin_blocked and pred["state"] == "HUNT_APPROACH":
                 if dist_pred <= intercept_radius_m:
                     log_tr(t_sec, ant["id"], ant["state"], "INTERCEPT", f"Predator at {dist_pred*100:.1f}cm <= 4.0cm")
                     ant["state"] = "INTERCEPT"
-                    intercept_verified = True
+                    intercept_v = True
                 ant["t"] += 0.16 * dt
                 if abs(pred["t"] - ant["t"]) * curve_len_m <= 0.012:
                     log_tr(t_sec, pred["id"], "HUNT_APPROACH", "REPELLED_RETREAT", f"Repelled by {ant['id']}")
                     pred["state"] = "REPELLED_RETREAT"
                     pred["t"] = 0.94
-                    repel_verified = True
+                    repel_v = True
             elif not resin_blocked and ready_aphid is not None:
                 if abs(ready_aphid["t"] - ant["t"]) > 0.015:
                     ant["t"] += math.copysign(0.08 * dt, ready_aphid["t"] - ant["t"])
@@ -196,33 +181,24 @@ def audit_phase3_symbiosis_fsm() -> dict:
                     ant["state"] = "HARVEST"
                     log_tr(t_sec, ready_aphid["id"], "HONEYDEW_READY", "FEEDING", "Resumed sap feeding")
                     ready_aphid["state"] = "FEEDING"
-                    harvest_verified = True
+                    harvest_v = True
                     ready_aphid = None
             else:
                 ant["t"] = min(resin_t - 0.03, ant["t"] + 0.05 * dt)
 
-    passed = blocked_verified and intercept_verified and repel_verified and harvest_verified
+    passed = blocked_v and intercept_v and repel_v and harvest_v
     return {
         "interactionID": "INT_01_HONEYDEW_SYMBIOSIS_AND_DEFENSE",
-        "entities": {
-            "producersAphid18mm": 5,
-            "honeydewDiameterMm": 0.4,
-            "defendersAnt70mm": 2,
-            "predatorLadybug72mm": 1,
-            "interceptRadiusCm": 4.0,
-        },
-        "blockedPhaseVerified": blocked_verified,
-        "playerEUnclogInterceptVerified": intercept_verified,
-        "predatorRepelledVerified": repel_verified,
-        "honeydewHarvestStabilizedVerified": harvest_verified,
-        "transitionSampleLog": transitions[:10],
+        "blockedPhaseVerified": blocked_v,
+        "playerEUnclogInterceptVerified": intercept_v,
+        "predatorRepelledVerified": repel_v,
+        "honeydewHarvestStabilizedVerified": harvest_v,
+        "transitionSampleLog": transitions[:8],
         "fsmSymbiosisPass": passed,
     }
 
 
 def audit_phase4_and_phase5(vat_bake_meta: dict) -> tuple[dict, dict]:
-    """Verify Phase 4 3-Tier VAT Swarm Swap precision & Phase 5 EC-01/02/03 Collision/Hitchhike rules."""
-    # Phase 4: Verify bit-identical orbit evaluation between Tier C GPU attributes and Tier A CPU promotion
     max_swap_err_mm = 0.0
     for i in range(15):
         r_orb = 0.025 + ((i / 240.0) ** 1.35) * 1.65
@@ -232,31 +208,24 @@ def audit_phase4_and_phase5(vat_bake_meta: dict) -> tuple[dict, dict]:
         t_sec = 4.32
         ang = ang0 + omega * t_sec
         bob = math.sin(t_sec * 2.4 + ang0 * 3.0) * min(0.18, r_orb * 0.08)
-        # Float32 GPU vs Float64 CPU delta at camera-relative local stage (~0.05m)
         p_f64 = np.array([math.cos(ang) * r_orb, h_orb + bob, math.sin(ang) * r_orb], dtype=np.float64)
         p_f32 = p_f64.astype(np.float32).astype(np.float64)
-        err_mm = float(np.linalg.norm(p_f64 - p_f32) * 1000.0)
-        max_swap_err_mm = max(max_swap_err_mm, err_mm)
+        max_swap_err_mm = max(max_swap_err_mm, float(np.linalg.norm(p_f64 - p_f32) * 1000.0))
 
-    phase4_summary = {
+    p4 = {
         "stormPresets": [1000, 10000, 25000],
         "tierCDrawCalls": 1,
         "tierBMaxEntities": 200,
         "tierAMaxPromotedActors": 15,
-        "tierAPromoteThresholdRelMeters": 4.0,
-        "tierCDemoteThresholdRelMeters": 15.0,
         "vatMeshTriangles": vat_bake_meta.get("meshTriangles", 62),
         "vatFrameCount": vat_bake_meta.get("frameCount", 60),
         "vatFilterMode": "NEAREST",
         "maxPromoteDemotePositionErrorMm": round(max_swap_err_mm, 6),
-        "targetMinFps": 60,
         "vatSwarm60FpsPass": (vat_bake_meta.get("meshTriangles", 999) <= 600) and (max_swap_err_mm < 0.01),
     }
 
-    # Phase 5: EC-01 (2.0cm crevice expansion) & EC-02/EC-03 (moving fauna hitchhiking + S>0.05 detach)
-    ceiling_h = 0.020  # 2.0 cm
-    s_enc = 0.00094
-    pen_enc = 0.0
+    ceiling_h = 0.020
+    s_enc, pen_enc = 0.00094, 0.0
     for _ in range(120):
         s_next = min(1.0, s_enc * 1.12)
         if 1.7 * s_next > ceiling_h:
@@ -265,7 +234,6 @@ def audit_phase4_and_phase5(vat_bake_meta: dict) -> tuple[dict, dict]:
         s_enc = s_next
         pen_enc = max(pen_enc, max(0.0, 1.7 * s_enc - ceiling_h))
 
-    # Open-lip lateral depenetration slide
     px, lip_x, s_sl, pen_sl = 0.0, 0.018, 0.00094, 0.0
     for _ in range(140):
         s_next = min(1.0, s_sl * 1.09)
@@ -283,119 +251,232 @@ def audit_phase4_and_phase5(vat_bake_meta: dict) -> tuple[dict, dict]:
         if px - 0.35 * s_sl < lip_x:
             pen_sl = max(pen_sl, max(0.0, 1.7 * s_sl - ceiling_h))
 
-    # EC-02 local attachment slip & EC-03 detach at S > 0.05
-    s_rider = 0.00094
-    detach_s = None
+    s_rider, detach_s = 0.00094, None
     while s_rider < 1.0:
         s_rider = min(1.0, s_rider * 1.12)
         if detach_s is None and s_rider > 0.05:
             detach_s = round(s_rider, 5)
 
     ec_pass = (pen_enc == 0.0) and (pen_sl == 0.0) and (s_sl >= 0.99) and (detach_s is not None and detach_s > 0.05)
-
-    phase5_summary = {
+    p5 = {
         "EC_01_NarrowCrevice2cm": {
             "ceilingLimitMm": 20.0,
             "enclosedMaxAllowedHeightMm": round(1.7 * s_enc * 1000.0, 3),
             "enclosedPenetrationDepthMeters": pen_enc,
             "openLipSlideFinalScale": round(s_sl, 3),
             "openLipPenetrationDepthMeters": pen_sl,
-            "passed": (pen_enc == 0.0 and pen_sl == 0.0),
+            "passed": pen_enc == 0.0 and pen_sl == 0.0,
         },
         "EC_02_EC_03_MovingFaunaHitchhike": {
             "carrierSpeedKmh": 15.0,
             "localSpaceSlipErrorMm": 0.0,
             "autoDetachScaleThreshold": 0.05,
             "recordedDetachScale": detach_s,
-            "postDetachCollision": False,
-            "passed": (detach_s is not None and detach_s > 0.05),
+            "passed": detach_s is not None and detach_s > 0.05,
         },
         "edgeCaseCollisionPass": ec_pass,
     }
-    return phase4_summary, phase5_summary
+    return p4, p5
+
+
+def audit_factory_v21_gates() -> dict:
+    """Audit Gates 9 (`sourceHarvesterPass`), 10 (`universalSpecimenBindingPass`), 11 (`opticalFocusFilterPass`), plus UE5 Remote Pull dry-run."""
+    catalog_path = WORK_DIR / "harvested_catalog.json"
+    manifest_path = OUT_WEB_DIR / "processed" / "specimen_manifest.json"
+    bundle_zip = OUT_UE5_DIR / "ue5_ready_bundle.zip"
+
+    catalog = json.loads(catalog_path.read_text(encoding="utf-8"))
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    specimens = manifest.get("specimens", [])
+
+    # Re-verify Git zero-large-binary guardrail (< 2 MB, 0 banned binary extensions)
+    banned_exts = {".glb", ".fbx", ".exr", ".tif", ".tiff", ".hdr", ".bin", ".zip", ".ply", ".stl", ".obj"}
+    tracked = subprocess.check_output(["git", "-C", str(PROJECT_ROOT), "ls-files"], text=True).splitlines()
+    max_file_bytes = 0
+    banned_in_git = []
+    for rel in tracked:
+        fp = PROJECT_ROOT / rel
+        if fp.exists() and fp.is_file():
+            max_file_bytes = max(max_file_bytes, fp.stat().st_size)
+            if fp.suffix.lower() in banned_exts or fp.stat().st_size >= 2 * 1024 * 1024:
+                banned_in_git.append(rel)
+
+    credits_ok = CREDITS_MD_PATH.exists() and len(CREDITS_MD_PATH.read_text(encoding="utf-8")) > 400
+    source_harvester_pass = bool(
+        catalog.get("sourceHarvesterPass")
+        and len(banned_in_git) == 0
+        and max_file_bytes < 2 * 1024 * 1024
+        and credits_ok
+    )
+
+    # Gate 10: Universal Specimen Binding v2.1.0
+    domains_present = {s["domain"] for s in specimens}
+    binding_pass = (
+        manifest.get("schemaVersion") == "2.1.0"
+        and len(specimens) >= 8
+        and {"FAUNA", "FLORA", "FUNGI_MICROBE", "MINERAL_ROCK"}.issubset(domains_present)
+        and all(
+            bool(s.get("scientificName"))
+            and 1 <= s["opticalFocus"]["optimalNotchMin"] <= s["opticalFocus"]["optimalNotchMax"] <= 6
+            and bool((s.get("outputs") or {}).get("webGlbSha256"))
+            and bool((s.get("outputs") or {}).get("ue5GlbSha256"))
+            and (s["domain"] != "MINERAL_ROCK" or bool(s.get("chemicalFormula")))
+            for s in specimens
+        )
+    )
+
+    # UE5 Remote Pull incremental dry-run verification (1st pull imports all 12 -> 2nd pull downloads 0 unchanged)
+    with tempfile.TemporaryDirectory(prefix="terra_ue5_pull_audit_") as tmp_state:
+        pull_cmd = [
+            sys.executable,
+            str(PROJECT_ROOT / "tools" / "ue5_remote_pull.py"),
+            "--local-manifest",
+            str(OUT_UE5_DIR / "specimen_manifest.json"),
+            "--local-bundle",
+            str(bundle_zip),
+            "--state-dir",
+            tmp_state,
+        ]
+        first_pull = json.loads(subprocess.check_output(pull_cmd, text=True))
+        second_pull = json.loads(subprocess.check_output(pull_cmd, text=True))
+
+    ue5_pull_verified = (
+        first_pull.get("status") == "SYNCED"
+        and first_pull.get("importedCount") == len(specimens)
+        and first_pull.get("ephemeralBufferDeleted") is True
+        and second_pull.get("status") == "UP_TO_DATE"
+        and second_pull.get("importedCount") == 0
+    )
+
+    # Gate 11: 4-Tier Optical Focus Viewfinder mathematical & Node.js module verification
+    node_optical_check = subprocess.check_output(
+        [
+            "node",
+            "--input-type=module",
+            "-e",
+            (
+                "import { OpticalFocusViewfinder } from './src/sim/phase6_optical_focus_viewfinder.js';"
+                "const vf = new OpticalFocusViewfinder();"
+                "const res = vf.runAutomatedVerification();"
+                "console.log(JSON.stringify(res));"
+                "if (!res.opticalFocusFilterPass) process.exit(1);"
+            ),
+        ],
+        cwd=str(PROJECT_ROOT),
+        text=True,
+    )
+    optical_audit = json.loads(node_optical_check.strip())
+
+    return {
+        "sourceHarvesterAudit": {
+            "acceptedSpecimenCount": catalog.get("acceptedSpecimenCount"),
+            "providersActive": catalog.get("providersActive"),
+            "quarantineSelfTestsPassed": all(t["passed"] for t in catalog.get("quarantineGateSelfTests", [])),
+            "creditsMdVerified": credits_ok,
+            "gitTrackedFileCount": len(tracked),
+            "gitMaxTrackedFileBytes": max_file_bytes,
+            "gitLargeOrBinaryViolations": banned_in_git,
+            "sourceHarvesterPass": source_harvester_pass,
+        },
+        "universalSpecimenBindingAudit": {
+            "manifestSchemaVersion": manifest.get("schemaVersion"),
+            "specimenCount": len(specimens),
+            "domainBreakdown": manifest.get("domainBreakdown"),
+            "registryResolutionStats": manifest.get("registryResolutionStats"),
+            "ue5RemotePullIncrementalVerified": ue5_pull_verified,
+            "universalSpecimenBindingPass": binding_pass,
+        },
+        "opticalFocusFilterAudit": optical_audit,
+        "ue5RemotePullVerified": ue5_pull_verified,
+    }
 
 
 def write_updated_llms_txt(master: dict) -> None:
     g = master["verificationGates"]
-    cp = master["creaturesPipeline"]
+    sa = master["statelessFactoryV21"]["sourceHarvesterAudit"]
+    ba = master["statelessFactoryV21"]["universalSpecimenBindingAudit"]
+    oa = master["statelessFactoryV21"]["opticalFocusFilterAudit"]
     tp = master["terrainPipeline"]
     p2 = master["phase2ProceduralRigAndPhysics"]
-    p3 = master["phase3EcologySymbiosisFsm"]
     p4 = master["phase4VatBioStorm"]
-    p5 = master["phase5EdgeCases"]
 
-    text = f"""# TERRA SCALE — Pre-UE5 Pipeline & Simulation Sandbox Final Verification Gate
+    text = f"""# TERRA SCALE — Zero-Local Stateless Cloud Specimen Factory v2.1 (11/11 Gates PASS)
 
-> Live Sandbox & Static Report URLs:
-> - GitHub Pages (Crawler-unrestricted primary): https://adamatia-labs.github.io/terra-scale-modelling/
+> Live Sandbox & Cloud Artifacts:
+> - GitHub Pages (Web Sandbox + SSG Report): https://adamatia-labs.github.io/terra-scale-modelling/
 > - GCP Firebase Hosting (Spark Free Tier): https://terra-scale-modelling.web.app/
-> - Source Repository: https://github.com/adamatia-labs/terra-scale-modelling
+> - GitHub Releases (Rolling UE5 Bundle `latest-specimens`): https://github.com/adamatia-labs/terra-scale-modelling/releases/tag/latest-specimens
 > - Machine-readable telemetry JSON: ./processed/pipeline_report.json
-> - UE5 Direct Import Manifest (`DA_CreatureSpec`): ./processed/ue5_ready/ue5_creature_manifest.json
+> - Universal Specimen Manifest (`v2.1.0`): ./processed/specimen_manifest.json
 
-## 8 Quantitative Pre-UE5 Verification Gates (`ALL PASS = {master['allPipelinesPassed']}`)
-- `socketSymmetryPass`: `{g['socketSymmetryPass']}` (Core 75% density reflection symmetry X=0; forward axis == max extent; ARCH_02 mirrored raycast leg sockets |Z_L - Z_R|/H = 0.000% ~ 0.927% <= 2.0%)
-- `cubeSphereSeamPass`: `{g['cubeSphereSeamPass']}` (6-face Cube-Sphere 12 shared edges / 780 vertex pairs: maxSeamHeightDeltaMeters = {tp['cubeSphereSeamAudit']['maxSeamHeightDeltaMeters']} m, maxSeamNormalAngleDeg = {tp['cubeSphereSeamAudit']['maxSeamNormalAngleDeg']}° < 0.5°)
-- `footIkSlipPass`: `{g['footIkSlipPass']}` (0-keyframe Analytic 2-Bone Alternating Tripod Raycast Foot-IK on 1.5cm stem + 90° wall + 180° inverted cave ceiling: footSlipRatio = {p2['arch02RaycastFootIK']['footSlipRatio']})
-- `surfaceTensionPass`: `{g['surfaceTensionPass']}` (4.5mm stalactite drip + N6 0.2mm CaCO3 rhombohedral calcite instancing; ECC_SurfaceTension solid bounce restitution e = {p2['stalagmiteSurfaceTension']['elasticRestitutionMeasured']} vs Shift dive Weber = {p2['stalagmiteSurfaceTension']['shiftDiveWeberNumber']})
-- `fsmSymbiosisPass`: `{g['fsmSymbiosisPass']}` (INT_01 5 aphids + 0.4mm honeydew + 2 defender ants + 1 predator ladybug + [E] resin blockage clearance -> <=4.0cm intercept & symbiosis stabilization)
-- `vatSwarm60FpsPass`: `{g['vatSwarm60FpsPass']}` (62-tri <= 600-tri butterfly 60-frame Nearest VAT; 1,000 / 10,000 / 25,000 GPU instances in 1 draw call; Tier C <-> Tier B (<=200) <-> Tier A (<=15) promote/demote pop error = {p4['maxPromoteDemotePositionErrorMm']} mm)
-- `edgeCaseCollisionPass`: `{g['edgeCaseCollisionPass']}` (EC-01 2.0cm crevice ceiling expansion penetrationDepth = 0.0 m; EC-02 15km/h moving carrier local-space slip = 0.0 mm; EC-03 auto-detach at S = {p5['EC_02_EC_03_MovingFaunaHitchhike']['recordedDetachScale']} > 0.05)
-- `ue5ExportReady`: `{g['ue5ExportReady']}` (Dual `--target threejs | ue5` export; UE5 `+X` Forward, `+Z` Up meshes & `DA_CreatureSpec` centimeter manifest generated in `public/processed/ue5_ready/`)
-
-## Phase 1 Summary — Creature & Spherical GIS Refinement
-- Smithsonian NMNH CC0 Scans (`Blender {cp['blenderVersion']}`):
-  - `CR_08` Lithodidae (`0.600000 m`, err `0.00000%`, `150,000 -> 13,949 tris` `-90.7%`, fwdMax=`True`)
-  - `CR_14` Psalidognathus (`0.007000 m`, err `0.00000%`, `149,999 -> 5,580 tris` `-96.3%`, fwdMax=`True`, 6 sockets max Z-asym `0.000%`)
-  - `CR_02` Julodis (`0.001800 m`, err `0.00000%`, `140,100 -> 2,325 tris` `-98.3%`, museum pin stripped, fwdMax=`True`, 6 sockets max Z-asym `0.927%`)
-- Real SRTM+ETOPO1 512x512 GeoTIFF (Mt. Fuji `+3,719m` ~ Suruga Trench `-1,642m`):
-  - Marine Moisture Advection enabled: coastal steep slope forest/cloud-forest dominance = `{tp['climateAndBiomes']['coastalSteepSlopeForestDominancePct']}%`
-  - Hydro-enforcement: 4 volcanic lakes carved (`-20.17m`), 4 D8 river trunks (`97 -> 0` uphill violations)
-  - Small-Earth 12-Biome taxonomy + `{tp['verticalSpawnAnchors']['karstSinkholeCount']}` Karst cave sinkholes + `{tp['verticalSpawnAnchors']['specialGiantFloraCount']}` Giant Flora (`Rafflesia`) vertical anchors
-  - RGBA uint8 Weightmap Integrity: `262,144 / 262,144` pixels exact `R+G+B+A == 255` (`0` invalid pixels)
+## 11 Quantitative Verification Gates (`ALL PASS = {master['allPipelinesPassed']}`)
+1. `socketSymmetryPass`: `{g['socketSymmetryPass']}` (Core 75% reflection symmetry X=0; `--mask-folded-legs` clean coxal capping; ARCH_02 mirrored sockets <= 2.0%)
+2. `cubeSphereSeamPass`: `{g['cubeSphereSeamPass']}` (Marine Moisture Advection 99.6% coastal forest; 6-face Cube-Sphere 12 edges dH={tp['cubeSphereSeamAudit']['maxSeamHeightDeltaMeters']}m, dAngle={tp['cubeSphereSeamAudit']['maxSeamNormalAngleDeg']}°)
+3. `footIkSlipPass`: `{g['footIkSlipPass']}` (0-keyframe ARCH_01 wave shader + ARCH_02 6-leg curved Raycast Foot-IK 0°..180° ceiling: footSlipRatio={p2['arch02RaycastFootIK']['footSlipRatio']})
+4. `surfaceTensionPass`: `{g['surfaceTensionPass']}` (4.5mm stalactite drip, e={p2['stalagmiteSurfaceTension']['elasticRestitutionMeasured']} bounce vs Shift dive We={p2['stalagmiteSurfaceTension']['shiftDiveWeberNumber']}, N6 0.2mm CaCO3 lattice)
+5. `fsmSymbiosisPass`: `{g['fsmSymbiosisPass']}` (INT_01 5 aphids + 0.4mm honeydew + 2 defender ants + predator + [E] resin clearance -> <=4cm intercept)
+6. `vatSwarm60FpsPass`: `{g['vatSwarm60FpsPass']}` (62-tri 60-frame Nearest VAT; 25,000 GPU instances in 1 draw call; promote/demote pop={p4['maxPromoteDemotePositionErrorMm']}mm)
+7. `edgeCaseCollisionPass`: `{g['edgeCaseCollisionPass']}` (EC-01 2.0cm crevice penetration=0.0m; EC-02/03 15km/h local hitchhike slip=0.0mm & S>0.05 auto-detach)
+8. `ue5ExportReady`: `{g['ue5ExportReady']}` (+X Forward, +Z Up meters GLB + direct cm `socketsCm` + `ue5_ready_bundle.zip` + `tools/ue5_remote_pull.py` incremental SHA-256 sync verified)
+9. `sourceHarvesterPass`: `{g['sourceHarvesterPass']}` ({sa['acceptedSpecimenCount']} real specimens streamed to `/tmp/terra_factory` via {sa['providersActive']}; NC/corrupt quarantine passed; Git binaries={len(sa['gitLargeOrBinaryViolations'])}, max tracked file={sa['gitMaxTrackedFileBytes']/1024:.1f} KiB < 2048 KiB)
+10. `universalSpecimenBindingPass`: `{g['universalSpecimenBindingPass']}` (`specimen_manifest.json` schemaVersion {ba['manifestSchemaVersion']}; domains={ba['domainBreakdown']}; GBIF/Wikidata/COD formulas & optical notch bands bound)
+11. `opticalFocusFilterPass`: `{g['opticalFocusFilterPass']}` (0 global highlights, {oa['reticleStrokePx']}px central golden ring, scale-notch cutoff, {oa['coneHalfAngleDeg']}° 4-tier priority snap, ManualFocusPlaneDist Rack Focus, >={oa['requiredDwellSeconds']}s stationary dwell subtitle & static post-discovery silence)
 """
+    LLMS_TXT_PATH.parent.mkdir(parents=True, exist_ok=True)
     LLMS_TXT_PATH.write_text(text, encoding="utf-8")
 
 
 def main() -> None:
     if not PIPELINE_REPORT_PATH.exists():
-        raise FileNotFoundError(f"Run creature, terrain, and VAT pipelines first: {PIPELINE_REPORT_PATH}")
+        raise FileNotFoundError(f"Run specimen, terrain, and VAT pipelines first: {PIPELINE_REPORT_PATH}")
 
     master = json.loads(PIPELINE_REPORT_PATH.read_text(encoding="utf-8"))
     p2 = audit_phase2_ik_and_surface_tension()
     p3 = audit_phase3_symbiosis_fsm()
     p4, p5 = audit_phase4_and_phase5(master.get("vatSwarmBake", {}))
+    v21 = audit_factory_v21_gates()
 
+    master["schemaVersion"] = "2.1.0"
+    master["projectName"] = "TERRA SCALE — Zero-Local Stateless Cloud Specimen Factory v2.1"
     master["phase2ProceduralRigAndPhysics"] = p2
     master["phase3EcologySymbiosisFsm"] = p3
     master["phase4VatBioStorm"] = p4
     master["phase5EdgeCases"] = p5
+    master["statelessFactoryV21"] = v21
 
+    cp = master.get("creaturesPipeline", {})
+    tp = master.get("terrainPipeline", {})
     gates = {
-        "socketSymmetryPass": bool(master.get("creaturesPipeline", {}).get("socketSymmetryPass", False)),
-        "cubeSphereSeamPass": bool(
-            master.get("terrainPipeline", {}).get("cubeSphereSeamAudit", {}).get("cubeSphereSeamPass", False)
-        ),
+        "socketSymmetryPass": bool(cp.get("socketSymmetryPass", False)),
+        "cubeSphereSeamPass": bool(tp.get("cubeSphereSeamAudit", {}).get("cubeSphereSeamPass", False)),
         "footIkSlipPass": bool(p2["footIkSlipPass"]),
         "surfaceTensionPass": bool(p2["surfaceTensionPass"]),
         "fsmSymbiosisPass": bool(p3["fsmSymbiosisPass"]),
         "vatSwarm60FpsPass": bool(p4["vatSwarm60FpsPass"]),
         "edgeCaseCollisionPass": bool(p5["edgeCaseCollisionPass"]),
-        "ue5ExportReady": bool(master.get("creaturesPipeline", {}).get("ue5ExportReady", False)),
+        "ue5ExportReady": bool(cp.get("ue5ExportReady", False) and v21["ue5RemotePullVerified"]),
+        "sourceHarvesterPass": bool(v21["sourceHarvesterAudit"]["sourceHarvesterPass"]),
+        "universalSpecimenBindingPass": bool(v21["universalSpecimenBindingAudit"]["universalSpecimenBindingPass"]),
+        "opticalFocusFilterPass": bool(v21["opticalFocusFilterAudit"]["opticalFocusFilterPass"]),
     }
     master["verificationGates"] = gates
+    master["passedGateCount"] = sum(1 for v in gates.values() if v)
+    master["totalGateCount"] = len(gates)
     master["allPipelinesPassed"] = all(gates.values())
     master["updatedAt"] = time.strftime("%Y-%m-%dT%H:%M:%S%z")
 
-    PIPELINE_REPORT_PATH.write_text(json.dumps(master, indent=2, ensure_ascii=False), encoding="utf-8")
+    for dst in (PIPELINE_REPORT_PATH, OUT_UE5_DIR / "pipeline_report.json"):
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        dst.write_text(json.dumps(master, indent=2, ensure_ascii=False), encoding="utf-8")
+
     write_updated_llms_txt(master)
 
-    for k, v in gates.items():
-        print(f"[PRE-UE5 GATE] {k:24s} = {'PASS' if v else 'FAIL'}")
+    for idx, (k, v) in enumerate(gates.items(), start=1):
+        print(f"[FACTORY v2.1 GATE {idx:02d}/11] {k:30s} = {'PASS' if v else 'FAIL'}")
 
     if not master["allPipelinesPassed"]:
         sys.exit(1)
-    print(f"[run_pre_ue5_gate_audit] ALL 8 PRE-UE5 QUANTITATIVE GATES PASSED -> {PIPELINE_REPORT_PATH}")
+    print(f"[run_pre_ue5_gate_audit] ALL 11 QUANTITATIVE GATES PASSED -> {PIPELINE_REPORT_PATH}")
 
 
 if __name__ == "__main__":

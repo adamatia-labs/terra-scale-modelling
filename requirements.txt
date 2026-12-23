@@ -1,0 +1,7 @@
+numpy>=2.0.0
+scipy>=1.13.0
+trimesh>=4.4.0
+pillow>=10.4.0
+rasterio>=1.4.0
+tifffile>=2024.8.0
+PyYAML>=6.0.1

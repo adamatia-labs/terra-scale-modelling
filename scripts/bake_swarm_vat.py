@@ -15,15 +15,18 @@ from __future__ import annotations
 
 import json
 import math
+import os
+import shutil
 import time
 from pathlib import Path
 
 import numpy as np
 import trimesh
 
-PROJECT_ROOT = Path(__file__).resolve().parent.parent
-OUT_SWARM_DIR = PROJECT_ROOT / "public" / "processed" / "swarm"
-PIPELINE_REPORT_PATH = PROJECT_ROOT / "public" / "processed" / "pipeline_report.json"
+FACTORY_ROOT = Path(os.environ.get("TERRA_FACTORY_TMP", "/tmp/terra_factory"))
+OUT_SWARM_DIR = FACTORY_ROOT / "out_web" / "processed" / "swarm"
+OUT_UE5_SWARM_DIR = FACTORY_ROOT / "out_ue5" / "swarm"
+PIPELINE_REPORT_PATH = FACTORY_ROOT / "out_web" / "processed" / "pipeline_report.json"
 
 
 def build_lowpoly_butterfly_mesh(wingspan_m: float = 0.095) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
@@ -232,6 +235,11 @@ def main() -> None:
         json.dumps(vat_report, indent=2, ensure_ascii=False), encoding="utf-8"
     )
 
+    # Mirror UE5 Niagara VAT artifacts into ephemeral `out_ue5/swarm/`
+    OUT_UE5_SWARM_DIR.mkdir(parents=True, exist_ok=True)
+    for fn in ("vat_butterfly_pos_f16.bin", "swarm_butterfly_low.glb", "vat_metadata.json"):
+        shutil.copy2(OUT_SWARM_DIR / fn, OUT_UE5_SWARM_DIR / fn)
+
     master: dict = {}
     if PIPELINE_REPORT_PATH.exists():
         try:
@@ -239,6 +247,7 @@ def main() -> None:
         except Exception:
             master = {}
     master["vatSwarmBake"] = vat_report
+    PIPELINE_REPORT_PATH.parent.mkdir(parents=True, exist_ok=True)
     PIPELINE_REPORT_PATH.write_text(json.dumps(master, indent=2, ensure_ascii=False), encoding="utf-8")
 
     print(

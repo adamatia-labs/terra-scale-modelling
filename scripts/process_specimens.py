@@ -170,6 +170,8 @@ def main() -> None:
     cmd = [
         blender_bin,
         "--background",
+        "--python-exit-code",
+        "1",
         "--python",
         str(BLENDER_WORKER),
         "--",

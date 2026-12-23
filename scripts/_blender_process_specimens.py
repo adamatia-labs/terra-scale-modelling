@@ -149,7 +149,9 @@ def ensure_uv_and_pbr_for_ct_scan(
 
     if len(obj.data.materials) == 0 or obj.data.materials[0] is None:
         mat = bpy.data.materials.new(name=f"M_{obj.name}")
-        bsdf = next((n for n in mat.node_tree.nodes if n.type == "BSDF_PRINCIPLED"), None)
+        if hasattr(mat, "use_nodes") and not mat.use_nodes:
+            mat.use_nodes = True
+        bsdf = next((n for n in mat.node_tree.nodes if n.type == "BSDF_PRINCIPLED"), None) if mat.node_tree else None
         if bsdf:
             bsdf.inputs["Base Color"].default_value = tint_rgba
             bsdf.inputs["Roughness"].default_value = roughness
